@@ -2,6 +2,15 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [3.17.7] - 2026-12-02
+
+### Seguridad
+- **Versiones mínimas sin vulnerabilidades conocidas**: `symfony/mailer` ^7.4.24 o ^8.1.12, por CVE-2026-133751 y CVE-2026-133755 (un intermediario podía saltarse `require_tls` o inyectar respuestas justo después de STARTTLS). Y `twig/twig` ^3.31.1, por CVE-2026-133764 y otros avisos del sandbox. Un proyecto ya no puede resolver las versiones afectadas con este kernel.
+
+## [3.17.6] - 2026-12-02
+
+Igual a 3.17.5: el tag se publicó por error sobre ese commit. Usar 3.17.7.
+
 ## [3.17.5] - 2026-12-02
 
 ### Corregido
