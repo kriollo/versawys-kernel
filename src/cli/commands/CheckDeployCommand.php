@@ -281,6 +281,23 @@ class CheckDeployCommand extends BaseCommand
      * (Twig crea versaWYS/cache/twig/.cache en el primer render), así que basta que el primero que
      * existe sea escribible.
      */
+    /**
+     * crypt.key: 'missing' si falta (Crypt usa session.key), 'invalid' si no es base64 de al menos 32 bytes, o null.
+     *
+     * @param array<mixed> $config
+     */
+    public static function cryptKeyIssue(array $config): ?string
+    {
+        $key = $config['crypt']['key'] ?? '';
+        if (!is_string($key) || $key === '') {
+            return 'missing';
+        }
+
+        $bytes = base64_decode($key, true);
+
+        return $bytes === false || strlen($bytes) < 32 ? 'invalid' : null;
+    }
+
     public static function canWrite(string $path): bool
     {
         while (!is_dir($path) && dirname($path) !== $path) {
@@ -763,6 +780,18 @@ class CheckDeployCommand extends BaseCommand
                 strlen((string) ($config['session']['key'] ?? '')) < 32,
                 'session.key está vacía o es corta: con ella se firman los JWT.',
                 'Generar una clave aleatoria de 64 caracteres.',
+            ],
+            [
+                $serious,
+                self::cryptKeyIssue($config) === 'invalid',
+                'crypt.key no es base64 de al menos 32 bytes: Crypt no podrá cifrar ni descifrar.',
+                'Fijarla como base64 de 32 bytes aleatorios (o de la session.key actual, si ya hay datos cifrados).',
+            ],
+            [
+                $minor,
+                self::cryptKeyIssue($config) === 'missing',
+                'crypt.key no está definida: los datos cifrados con Crypt dependen de session.key, y rotarla los deja ilegibles.',
+                'Fijar crypt.key = base64 de la session.key actual: lo ya cifrado se sigue leyendo y session.key queda libre para rotarse.',
             ],
             [
                 $serious,

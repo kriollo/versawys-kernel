@@ -163,6 +163,27 @@ final class RouterTest extends TestCase
         self::assertSame(403, http_response_code());
     }
 
+    /** @return array<string, array{0: string, 1: string}> */
+    public static function urlsConConsulta(): array
+    {
+        return [
+            'portada con utm' => ['/?utm_source=google&utm_medium=cpc', '/'],
+            'portada con gclid' => ['/?gclid=abc123', '/'],
+            'portada con fragmento' => ['/#planes', '/'],
+            'portada con consulta vacía' => ['/?', '/'],
+            'ruta con consulta' => ['/ayuda?x=1', '/ayuda'],
+            'ruta con barra final y consulta' => ['/admin/login/?next=/admin', '/admin/login'],
+            'barras dobles y consulta' => ['//admin//login?x=1', '/admin/login'],
+            'consulta con barras' => ['/?redirect=/admin/x', '/'],
+        ];
+    }
+
+    #[DataProvider('urlsConConsulta')]
+    public function testLaConsultaYElFragmentoNoSonParteDeLaRuta(string $url, string $ruta): void
+    {
+        self::assertSame($ruta, Router::normalize_url($url));
+    }
+
     public function testExtraSlashesReachTheSameRoute(): void
     {
         $path = $this->route('get', '/x', [RouterTestController::class, 'show']);

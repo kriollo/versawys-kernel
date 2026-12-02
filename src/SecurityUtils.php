@@ -106,6 +106,9 @@ class SecurityUtils
     {
         // Primero aplicar sanitización básica
         $cleanUrl = self::sanitizeUrl($url);
+        // La consulta y el fragmento no son parte de la ruta: sin cortarlos aquí, «/?utm_source=x» quedaba como
+        // ruta «?utm_source=x» (404 en la portada con cualquier enlace de campaña)
+        $cleanUrl = explode('#', explode('?', $cleanUrl, 2)[0], 2)[0];
 
         // Normalizar la URL (lógica original)
         $cleanUrl = trim($cleanUrl, '/');

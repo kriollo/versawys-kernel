@@ -266,6 +266,8 @@ class ConfigManager
         // Misma fuente que usa el runtime para los valores por defecto: no pueden divergir
         $defaults = self::currentDefaults();
         $defaults['session']['key'] = bin2hex(random_bytes(32));
+        // La clave de los datos cifrados, aparte: rotar session.key (JWT) no debe dejarlos ilegibles
+        $defaults['crypt']['key'] = base64_encode(random_bytes(32));
         // Y exigen el nonce en los <script> inline: el panel base ya lo usa en todas sus plantillas
         $defaults['csp']['nonce'] = true;
         // Y sin eval: el panel base no compila plantillas en el navegador

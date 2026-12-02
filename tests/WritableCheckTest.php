@@ -45,4 +45,17 @@ final class WritableCheckTest extends TestCase
         self::assertFalse(CheckDeployCommand::canWrite($this->dir . '/cache'));
         self::assertFalse(CheckDeployCommand::canWrite($this->dir . '/cache/twig/.cache'));
     }
+
+    public function testCryptKeyFaltanteOInvalida(): void
+    {
+        self::assertSame('missing', CheckDeployCommand::cryptKeyIssue([]));
+        self::assertSame('missing', CheckDeployCommand::cryptKeyIssue(['crypt' => ['key' => '']]));
+        self::assertSame('invalid', CheckDeployCommand::cryptKeyIssue(['crypt' => ['key' => 'no-es-base64!']]));
+        self::assertSame('invalid', CheckDeployCommand::cryptKeyIssue(['crypt' => ['key' => base64_encode('corta')]]));
+        self::assertNull(CheckDeployCommand::cryptKeyIssue(['crypt' => ['key' => base64_encode(random_bytes(32))]]));
+        // La migración recomendada (base64 de la session.key actual) es válida
+        self::assertNull(CheckDeployCommand::cryptKeyIssue(['crypt' => [
+            'key' => base64_encode(bin2hex(random_bytes(32))),
+        ]]));
+    }
 }

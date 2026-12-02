@@ -2,6 +2,15 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [3.17.5] - 2026-12-02
+
+### Corregido
+- **La portada respondía 404 con cualquier parámetro**: `/?utm_source=…`, `/?gclid=…`, `/?fbclid=…` o `/#planes`. `SecurityUtils::validateAndCleanUrl` quitaba la barra inicial antes de separar la consulta, `parse_url` no encontraba ruta en `?utm_source=x` y la consulta quedaba como ruta. Solo pasaba en `/`: las demás rutas sí tenían un tramo que `parse_url` reconocía. Ahora la consulta y el fragmento se cortan antes de normalizar.
+
+### Seguridad
+- **`config:init` genera `crypt.key`**, aparte de `session.key`. Sin ella, `Crypt` deriva su clave de `session.key`, y rotar esa clave (por ejemplo, para cerrar todas las sesiones) dejaba ilegible todo lo cifrado.
+- **`app:check:deploy` avisa si falta `crypt.key`** (advertencia en producción) y la marca como crítica si no es base64 de al menos 32 bytes. Para un proyecto que ya tiene datos cifrados: `crypt.key` = base64 de la `session.key` actual. Así lo ya cifrado se sigue leyendo y `session.key` queda libre para rotarse.
+
 ## [3.17.4] - 2026-11-26
 
 ### Corregido

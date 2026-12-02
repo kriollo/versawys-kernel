@@ -84,6 +84,9 @@ final class InstallationTest extends TestCase
         self::assertFileExists(Installation::tokenFile());
         $config = json_decode((string) file_get_contents(ConfigManager::path()), true);
         self::assertSame(64, strlen((string) $config['session']['key']), 'clave de sesión propia');
+        // La de los datos cifrados va aparte: rotar session.key no los deja ilegibles
+        self::assertSame(32, strlen((string) base64_decode((string) $config['crypt']['key'], true)));
+        self::assertNull(\versaWYS\kernel\cli\commands\CheckDeployCommand::cryptKeyIssue($config));
         self::assertSame('', $config['database']['database'], 'la base de datos la pide el instalador');
 
         // Ya creada, no la toca
