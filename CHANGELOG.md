@@ -2,6 +2,11 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [3.17.8] - 2026-12-03
+
+### Corregido
+- **`VersaORMModel::orm()` fallaba si aún no se había construido ningún modelo** ("VersaORM no inicializado"), aunque el arranque ya hubiera conectado el ORM y registrado la conexión en `VersaModel`. Pasaba en servicios que lo llaman al comienzo de la petición, como una transacción o una consulta de solo lectura (`orm()->readOnly(...)`). Ahora usa esa conexión.
+
 ## [3.17.7] - 2026-12-02
 
 ### Seguridad
