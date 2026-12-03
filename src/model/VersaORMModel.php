@@ -183,6 +183,10 @@ class VersaORMModel extends VersaModel
      */
     public static function orm(): VersaORM
     {
+        // La conexión que registró el arranque (config.php la deja en VersaModel), aunque aún no se construya un modelo
+        if (!self::$orm instanceof VersaORM && VersaModel::getGlobalORM() instanceof VersaORM) {
+            self::$orm = VersaModel::getGlobalORM();
+        }
         if (!self::$orm instanceof VersaORM) {
             throw new RuntimeException('VersaORM no inicializado. Llama a VersaORMModel::boot($config) primero.');
         }
