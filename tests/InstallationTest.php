@@ -99,7 +99,7 @@ final class InstallationTest extends TestCase
     {
         $labels = array_column(Installation::requirements(), 'label');
 
-        self::assertStringContainsString('PHP 8.3', $labels[0]);
+        self::assertStringContainsString('PHP 8.4', $labels[0]);
         self::assertContains('intl (Fechas, números e idioma)', $labels);
         self::assertContains('versaWYS/config con permiso de escritura', $labels);
         self::assertContains('Frontend compilado (public/dashboard)', $labels);

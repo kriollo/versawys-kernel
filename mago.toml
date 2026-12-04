@@ -1,7 +1,7 @@
 # Formato, linter y analizador del kernel: la misma configuración que mago.toml de vservDigitalizacion.
 # `composer fixer:all` corre todas las herramientas; `mago fmt` es el último paso y define el formato.
 # Documentación: https://mago.carthage.software
-php-version = "8.3.0"
+php-version = "8.4.0"
 
 [source]
 paths = ["src", "tests", "bench"]

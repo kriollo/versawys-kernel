@@ -31,10 +31,10 @@ if (json_last_error() !== JSON_ERROR_NONE) {
 
 $config = array_replace_recursive(ConfigManager::defaults(), $config);
 
-if (PHP_VERSION_ID < 80_300) {
-    Loggin::error('Error inicializando VersaORM: La versión de PHP debe ser 8.3 o superior.', 'VersaWYS');
+if (PHP_VERSION_ID < 80_400) {
+    Loggin::error('Error inicializando VersaORM: La versión de PHP debe ser 8.4 o superior.', 'VersaWYS');
 
-    throw new Exception('La versión de PHP debe ser 8.3 o superior. VersaWYS no puede continuar.');
+    throw new Exception('La versión de PHP debe ser 8.4 o superior. VersaWYS no puede continuar.');
 }
 
 if (!extension_loaded('intl')) {

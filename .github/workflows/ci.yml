@@ -35,7 +35,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                php: ['8.3', '8.4', '8.5', '8.6']
+                php: ['8.4', '8.5', '8.6']
         steps:
             # Kernel y esqueleto lado a lado, igual que en local: phpstan lee app/ del esqueleto
             # y las pruebas del esqueleto corren contra este kernel
@@ -71,8 +71,6 @@ jobs:
                   composer audit
 
             - name: Pruebas del esqueleto contra este kernel
-              # El esqueleto pide PHP 8.4 o más (pest 5); el kernel sigue probándose en 8.3
-              if: matrix.php != '8.3'
               working-directory: versaWYS
               run: |
                   # composer.json en la raíz (desde 2.9) o en versaWYS/ (esqueletos anteriores)

@@ -16,7 +16,7 @@ Este paquete no se usa solo: se instala dentro de un proyecto creado a partir de
 
 ## Requisitos
 
-- PHP 8.3 o superior con `intl`, `mbstring` y `pdo`
+- PHP 8.4 o superior con `intl`, `mbstring` y `pdo`
 - Composer 2.2+
 
 ## Instalación en un proyecto
@@ -68,7 +68,7 @@ composer require "versawys/kernel:*@dev" -W
 composer test
 ```
 
-La CI hace lo mismo en PHP 8.3, 8.4 y 8.5. Si el cambio también necesita modificar el esqueleto, se crea en él una rama con el mismo nombre que la del PR del kernel: la CI la usa en vez de `main`.
+La CI hace lo mismo en PHP 8.4, 8.5 y 8.6. Si el cambio también necesita modificar el esqueleto, se crea en él una rama con el mismo nombre que la del PR del kernel: la CI la usa en vez de `main`.
 
 ## Pruebas
 
@@ -91,7 +91,7 @@ La CI también ejecuta `composer audit` y la suite del esqueleto contra este ker
 
 ## Versiones y compatibilidad
 
-- **PHP:** 8.3, 8.4 y 8.5, las tres probadas en la CI. Una versión de PHP se deja de soportar solo en una versión mayor del kernel, cuando PHP termina su soporte de seguridad.
+- **PHP:** 8.4, 8.5 y 8.6, las tres probadas en la CI. Una versión de PHP se deja de soportar solo en una versión mayor del kernel, cuando PHP termina su soporte de seguridad.
 - **SemVer:** parche = correcciones, menor = funciones nuevas compatibles, mayor = cambios incompatibles. Qué cuenta como API pública está en [API.md](API.md).
 - **Deprecación:** antes de quitar algo, pasa al menos una versión menor marcado `@deprecated`, con su reemplazo en UPGRADE.md. Se elimina en la siguiente versión mayor.
 - **Soporte:** la última versión mayor recibe correcciones; ver [SECURITY.md](SECURITY.md).

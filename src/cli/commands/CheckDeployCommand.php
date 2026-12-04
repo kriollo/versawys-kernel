@@ -1012,8 +1012,8 @@ class CheckDeployCommand extends BaseCommand
 
         $config = $this->projectConfig();
 
-        if (PHP_VERSION_ID < 80_300) {
-            $this->add('critical', 'PHP ' . PHP_VERSION . ': se requiere 8.3 o superior.');
+        if (PHP_VERSION_ID < 80_400) {
+            $this->add('critical', 'PHP ' . PHP_VERSION . ': se requiere 8.4 o superior.');
         }
 
         $driver = str_contains(strtolower((string) ($config['database']['driver'] ?? '')), 'mysql')

@@ -63,9 +63,9 @@ final class SystemCheck
     {
         $checks = [[
             'group' => 'PHP',
-            'label' => 'PHP 8.3 o superior (actual: ' . PHP_VERSION . ')',
-            'ok' => PHP_VERSION_ID >= 80_300,
-            'fix' => 'En cPanel: «Seleccionar versión de PHP» o «MultiPHP Manager». En Linux: instala PHP 8.3 o superior.',
+            'label' => 'PHP 8.4 o superior (actual: ' . PHP_VERSION . ')',
+            'ok' => PHP_VERSION_ID >= 80_400,
+            'fix' => 'En cPanel: «Seleccionar versión de PHP» o «MultiPHP Manager». En Linux: instala PHP 8.4 o superior.',
         ]];
 
         foreach (self::extensions($config) as $extension => $reason) {

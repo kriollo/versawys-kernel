@@ -2,6 +2,11 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [4.0.0] - 2026-12-03
+
+### Cambiado
+- **PHP 8.4 como mínimo** (antes 8.3); la CI prueba 8.4, 8.5 y 8.6. Es el único cambio: la API es la misma de 3.17.8. Para actualizar, el proyecto pide `"versawys/kernel": "^4.0"` y `"php": ">=8.4"`. La instalación, `app:check:deploy` y el arranque avisan si el servidor tiene una versión anterior.
+
 ## [3.17.8] - 2026-12-03
 
 ### Corregido

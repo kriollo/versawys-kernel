@@ -7,7 +7,7 @@ De `index.php` a la respuesta. Sirve para saber dónde se decide cada cosa antes
 1. `umask(0002)` y `chdir($root)`: el kernel usa rutas relativas a la raíz del proyecto.
 2. **`config/config.php`** prepara el estado global que usan controladores y plantillas (`$config`, `$request`, `$session`, `$twig`, `$cookie`, `$debug`, `$versaOrm`):
    - lee `config.json` (`VERSAWYS_CONFIG`, `versaWYS/config/` o la ruta antigua `versaWYS/kernel/config/`) y lo fusiona con `config.default.php`;
-   - verifica PHP ≥ 8.3 e `intl`;
+   - verifica PHP ≥ 8.4 e `intl`;
    - carga las rutas de `app/routes` (`Router::loadRoutes`);
    - crea la sesión y el entorno de Twig, y lee `.env` si existe;
    - aplica el modo debug: muestra errores y deja la cookie `debug`;

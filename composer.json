@@ -22,7 +22,7 @@
     "source": "https://github.com/kriollo/versawys-kernel"
   },
   "require": {
-    "php": ">=8.3",
+    "php": ">=8.4",
     "ext-intl": "*",
     "ext-mbstring": "*",
     "ext-pdo": "*",
