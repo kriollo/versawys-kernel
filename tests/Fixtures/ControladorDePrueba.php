@@ -16,6 +16,12 @@ final class ControladorDePrueba
         return $slug . '|' . ($extra ?? '-');
     }
 
+    /** Como un middleware estático: el contenedor lo llama sin objeto */
+    public static function estatico(string $id): string
+    {
+        return "estatico#{$id}";
+    }
+
     public function sinParametros(): int
     {
         return func_num_args();

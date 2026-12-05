@@ -194,7 +194,8 @@ final class Container
             $args = $routeParams;
         }
 
-        return $reflection->invokeArgs($object, $args);
+        // Un método estático se llama sin objeto: PHP 8.6 declara obsoleto pasarle uno
+        return $reflection->invokeArgs($reflection->isStatic() ? null : $object, $args);
     }
 
     /** @internal Solo para las pruebas del kernel. */

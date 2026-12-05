@@ -2,6 +2,11 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [4.0.1] - 2026-12-05
+
+### Corregido
+- `Container::call()` llama a un método estático (por ejemplo, un middleware estático) sin objeto: PHP 8.6 declara obsoleto pasarle uno a `ReflectionMethod::invokeArgs()`, y una aplicación cuyas pruebas convierten los avisos en excepciones respondía 500.
+
 ## [4.0.0] - 2026-12-03
 
 ### Cambiado

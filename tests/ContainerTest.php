@@ -84,6 +84,23 @@ final class ContainerTest extends TestCase
         $this->c->call(new ControladorDePrueba(), 'ver', ['abc']);
     }
 
+    public function testUnMetodoEstaticoSeLlamaSinObjetoYSinAvisos(): void
+    {
+        $avisos = [];
+        set_error_handler(static function (int $nivel, string $mensaje) use (&$avisos): bool {
+            $avisos[] = $mensaje;
+
+            return true;
+        });
+        try {
+            self::assertSame('estatico#7', $this->c->call(new ControladorDePrueba(), 'estatico', ['7']));
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertSame([], $avisos);
+    }
+
     public function testSinTiposSeComportaComoAntes(): void
     {
         $controlador = new ControladorDePrueba();
