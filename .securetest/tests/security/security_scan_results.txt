@@ -1,0 +1,32 @@
+# VERSA-WYS-KERNEL SECURITY SCAN REPORT
+Scan Date: 2026-12-05 18:12:55 UTC-3 (America/Santiago)
+Repository: /home/kriollo/proyectos/versawys-kernel
+Scanned Files: Session.php, GlobalMiddleware.php
+
+🟠 HIGH | A06: Broken Access Control / Session Management | /home/kriollo/proyectos/versawys-kernel/src/GlobalMiddleware.php
+  Issue: User data stored statically ($currentUserData) - causes stale sessions, password exp checks bypassed
+
+🟠 HIGH | A06: Broken Access Control / Session Management | /home/kriollo/proyectos/versawys-kernel/src/GlobalMiddleware.php
+  Issue: User data stored statically ($currentUserData) - causes stale sessions, password exp checks bypassed
+
+🟠 HIGH | A06: Broken Access Control / Session Management | /home/kriollo/proyectos/versawys-kernel/src/GlobalMiddleware.php
+  Issue: User data stored statically ($currentUserData) - causes stale sessions, password exp checks bypassed
+
+🟠 HIGH | A06: Broken Access Control / Session Management | /home/kriollo/proyectos/versawys-kernel/src/GlobalMiddleware.php
+  Issue: User data stored statically ($currentUserData) - causes stale sessions, password exp checks bypassed
+
+🟠 HIGH | A06: Broken Access Control / Session Management | /home/kriollo/proyectos/versawys-kernel/src/GlobalMiddleware.php
+  Issue: User data stored statically ($currentUserData) - causes stale sessions, password exp checks bypassed
+
+🟠 HIGH | A06: Broken Access Control / Session Management | /home/kriollo/proyectos/versawys-kernel/src/GlobalMiddleware.php
+  Issue: User data stored statically ($currentUserData) - causes stale sessions, password exp checks bypassed
+
+🟠 HIGH | A06: Broken Access Control / Session Management | /home/kriollo/proyectos/versawys-kernel/src/GlobalMiddleware.php
+  Issue: User data stored statically ($currentUserData) - causes stale sessions, password exp checks bypassed
+
+🟠 HIGH | A06: Broken Access Control / Session Management | /home/kriollo/proyectos/versawys-kernel/src/GlobalMiddleware.php
+  Issue: User data stored statically ($currentUserData) - causes stale sessions, password exp checks bypassed
+
+🟠 HIGH | A06: Broken Access Control / Session Management | /home/kriollo/proyectos/versawys-kernel/src/GlobalMiddleware.php
+  Issue: User data stored statically ($currentUserData) - causes stale sessions, password exp checks bypassed
+
