@@ -188,8 +188,8 @@ final class RateLimitTest extends TestCase
 
     public function testElLimitadorGlobalExcluyeLosWebhooksEntrantes(): void
     {
-        $router = (new ReflectionClass(\versaWYS\kernel\Router::class))->newInstanceWithoutConstructor();
-        $metodo = new ReflectionMethod($router, 'shouldApplyGlobalRateLimit');
+        $router = (new \ReflectionClass(\versaWYS\kernel\Router::class))->newInstanceWithoutConstructor();
+        $metodo = new \ReflectionMethod($router, 'shouldApplyGlobalRateLimit');
 
         $peticion = static function (string $url): object {
             return new class ($url) {

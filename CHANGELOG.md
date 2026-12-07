@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ## [Sin publicar]
 
+## [4.1.2] - 2026-12-07
+
+### Corregido
+- Test de `RateLimitTest` para la exclusión de webhooks del limitador global: usaba `ReflectionClass` sin calificar dentro del namespace de pruebas y erraba. (El 4.1.1 salió con ese test roto; el código del Router no cambia.)
+
 ## [4.1.1] - 2026-12-07
 
 ### Corregido
