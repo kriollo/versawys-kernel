@@ -889,6 +889,14 @@ class Router
     {
         $url = $request->getUrl();
 
+        // Los webhooks entrantes (/api/wh/...) ya tienen su propio límite por
+        // troncal e IP en el middleware de la ruta: contarlos en el global por
+        // IP cortaría ráfagas legítimas del proveedor (100/min para todos los
+        // canales que comparten IP de salida).
+        if (str_contains($url, '/api/wh/')) {
+            return false;
+        }
+
         // Aplicar rate limiting global a:
         // - Todas las rutas que comienzan con /api/
         // - Rutas de login y autenticación

@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ## [Sin publicar]
 
+## [4.1.1] - 2026-12-07
+
+### Corregido
+- El rate-limit global por IP del `Router` (100/min sobre toda URL con `/api/`) cortaba los webhooks entrantes (`/api/wh/...`), que ya tienen su propio límite por troncal e IP: las ráfagas legítimas de un proveedor compartían el bucket global y recibían 429. Ahora `shouldApplyGlobalRateLimit()` excluye el ingreso de webhooks.
+
 ## [4.1.0] - 2026-12-07
 
 ### Seguridad

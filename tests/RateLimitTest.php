@@ -186,6 +186,34 @@ final class RateLimitTest extends TestCase
         self::assertStringContainsString('Rate limiting sin almacenamiento escribible', $logs);
     }
 
+    public function testElLimitadorGlobalExcluyeLosWebhooksEntrantes(): void
+    {
+        $router = (new ReflectionClass(\versaWYS\kernel\Router::class))->newInstanceWithoutConstructor();
+        $metodo = new ReflectionMethod($router, 'shouldApplyGlobalRateLimit');
+
+        $peticion = static function (string $url): object {
+            return new class ($url) {
+                public function __construct(private readonly string $url) {}
+
+                public function getUrl(): string
+                {
+                    return $this->url;
+                }
+
+                public function isApiCall(): bool
+                {
+                    return false;
+                }
+            };
+        };
+
+        // Los webhooks tienen su propio límite por troncal: fuera del global por IP
+        self::assertFalse($metodo->invoke($router, $peticion('/versapanel/chatbot/api/wh/whatsapp/empresa/troncal')));
+        // El resto de /api/ y el login siguen cubiertos
+        self::assertTrue($metodo->invoke($router, $peticion('/versapanel/api/usuarios')));
+        self::assertTrue($metodo->invoke($router, $peticion('/versapanel/admin/login')));
+    }
+
     /** @return array<string, mixed> */
     private static function config(string $dir, int $requests = 3): array
     {
