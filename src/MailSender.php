@@ -73,9 +73,9 @@ class MailSender
             ->subject($subject);
 
         match ($type) {
-            ContentType::HTML => $email->html($body),
+            ContentType::HTML => $email->html($body)->text(self::textoPlano($body)),
             ContentType::TEXT => $email->text($body),
-            ContentType::TWIG => $email->html($twig->render($body, $context)),
+            ContentType::TWIG => self::htmlYTexto($email, $twig->render($body, $context)),
         };
 
         $email = $this->attachFile($email, $attachments);
@@ -109,13 +109,48 @@ class MailSender
      * Content-ID propio (`logo@symfony`) el `cid:logo` del HTML no coincidía y el cliente de correo mostraba la imagen
      * como adjunto en vez de en el cuerpo.
      */
+    /** HTML + su alternativa de texto: multipart/alternative (Outlook y filtros anti-spam lo prefieren). */
+    private static function htmlYTexto(Email $email, string $html): Email
+    {
+        return $email->html($html)->text(self::textoPlano($html));
+    }
+
+    /** Texto plano legible desde un HTML: sin estilos/scripts, tags fuera y entidades decodificadas. */
+    private static function textoPlano(string $html): string
+    {
+        $sinBloques = preg_replace('#<(style|script)\b[^>]*>.*?</\1>#is', '', $html) ?? $html;
+        $texto = strip_tags($sinBloques);
+        $texto = html_entity_decode($texto, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $texto = preg_replace("/[ \t]+/", ' ', $texto) ?? $texto;
+        $texto = preg_replace("/\n{3,}/", "\n\n", $texto) ?? $texto;
+
+        return trim($texto);
+    }
+
     private function embedImage(Email $email, array $imagesEmbed): Email
     {
         foreach ($imagesEmbed as $image) {
-            $nombre = trim((string) ($image['id'] ?? ''));
-            // Un id con dominio (logo@symfony, de versiones anteriores) se referencia en el HTML sin él
-            $nombre = $nombre === '' ? bin2hex(random_bytes(8)) : explode('@', $nombre)[0];
-            $email->embedFromPath((string) $image['path'], $nombre, $image['mime'] ?? null);
+            $ruta = (string) ($image['path'] ?? '');
+            if ($ruta === '' || !is_file($ruta)) {
+                continue;
+            }
+
+            $idCompleto = trim((string) ($image['id'] ?? ''));
+            $nombre = $idCompleto === '' ? bin2hex(random_bytes(8)) : explode('@', $idCompleto)[0];
+
+            if ($idCompleto !== '' && str_contains($idCompleto, '@')) {
+                // Id completo (cid:empresa@dominio): fijarlo tal cual en el Content-ID.
+                // embedFromPath genera uno aleatorio @symfony y NO reescribe referencias
+                // con dominio, así que el logo llegaba roto.
+                $parte = new DataPart(new File($ruta), $nombre, $image['mime'] ?? null);
+                $parte->asInline();
+                $parte->setContentId($idCompleto);
+                $email->addPart($parte);
+            } else {
+                // Id sin dominio (cid:logo): el nombre de archivo calza con la referencia
+                // y Symfony reescribe el HTML al Content-ID que genera.
+                $email->embedFromPath($ruta, $nombre, $image['mime'] ?? null);
+            }
         }
 
         return $email;

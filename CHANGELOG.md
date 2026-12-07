@@ -2,6 +2,19 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+## [4.1.0] - 2026-12-07
+
+### Seguridad
+- `Loggin::redact()` también enmascara los identificadores personales directos del contexto (`sender_id`, `telefono`, `phone`, `celular`, `rut`): quedan solo los últimos 4 caracteres. Además, la URI de las entradas de error y de `Loggin::request()` pasa por `redactarUri()`: los segmentos largos de la ruta (tokens de empresa/troncal) y los parámetros sensibles de la query ya no llegan al log.
+
+### Agregado
+- `RedisExplorer`: explorador de Redis para el panel de administración (SCAN paginado por patrón/tipo, valor tipado con los JSON ya decodificados, borrado puntual de claves) sobre la conexión de `RedisModel`, pensado para las vistas tipo RedisInsight dentro de las herramientas de framework de cada proyecto.
+
+### Corregido
+- `MailSender::embedImage` fija el Content-ID exacto que referencia el HTML cuando el id trae dominio (`cid:empresa@dominio`, con `DataPart::setContentId()`): antes se generaba uno aleatorio `@symfony` y las referencias con dominio no coincidían, por lo que el logo llegaba roto en el cliente de correo. Los ids sin dominio (`cid:logo`) mantienen la reescritura automática de Symfony. Además, los correos HTML/Twig ahora llevan su parte de texto plano (multipart/alternative) generada desde el HTML.
+
 ## [4.0.1] - 2026-12-05
 
 ### Corregido
