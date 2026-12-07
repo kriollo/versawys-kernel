@@ -31,6 +31,47 @@ final class LogTest extends TestCase
         self::assertSame('[oculto]', $context['api_key']);
     }
 
+    public function testLosIdentificadoresPersonalesSeEnmascaranEnElContexto(): void
+    {
+        $context = Loggin::redact([
+            'sender_id' => '56912345678',
+            'telefono_cliente' => '+56 9 8765 4321',
+            'rut' => '12345678-9',
+            'ruta_archivo' => '/tmp/reporte.pdf',
+            'anidado' => ['phone' => '987654321'],
+        ]);
+
+        self::assertSame('***5678', $context['sender_id']);
+        self::assertSame('***4321', $context['telefono_cliente']);
+        self::assertSame('***78-9', $context['rut']);
+        // Claves que solo contienen la subcadena («ruta») no se enmascaran
+        self::assertSame('/tmp/reporte.pdf', $context['ruta_archivo']);
+        self::assertSame('***4321', $context['anidado']['phone']);
+    }
+
+    public function testLaUriDePeticionNoDejaTokensEnElLog(): void
+    {
+        $dir = sys_get_temp_dir() . '/versawys_log_' . bin2hex(random_bytes(4)) . '/';
+        Loggin::initialize(['logging' => ['dir' => $dir, 'min_level' => 'DEBUG']]);
+        $formateadas = [];
+        Loggin::setCustomHandler(static function (string $level, string $message, ?string $module, array $context, string $formatted) use (&$formateadas): void {
+            $formateadas[] = $formatted;
+        });
+
+        $tokenTroncal = '12345678901234567890123456789012';
+        Loggin::request('POST', '/admin/chatbot/api/wh/whatsapp/TOKENEMPRESA32CARACTERESLARGOXXX/' . $tokenTroncal . '?hub_verify_token=secreto123', 403, 0.1);
+
+        Loggin::setCustomHandler(static function (): void {});
+        Loggin::initialize(['logging' => ['dir' => sys_get_temp_dir() . '/versawys-test-logs/']]);
+        exec('rm -rf ' . escapeshellarg($dir));
+
+        self::assertCount(1, $formateadas);
+        self::assertStringNotContainsString($tokenTroncal, $formateadas[0]);
+        self::assertStringNotContainsString('TOKENEMPRESA32CARACTERESLARGOXXX', $formateadas[0]);
+        self::assertStringNotContainsString('secreto123', $formateadas[0]);
+        self::assertStringContainsString('***9012', $formateadas[0]);
+    }
+
     public function testTheRequestIdIsTheSameForTheWholeRequest(): void
     {
         self::assertMatchesRegularExpression('/^[a-f0-9]{16}$/', Loggin::requestId());

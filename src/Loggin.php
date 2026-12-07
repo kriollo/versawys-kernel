@@ -452,9 +452,10 @@ class Loggin
             default => self::INFO,
         };
 
-        self::log($level, sprintf('HTTP Request: %s %s', $method, $url), $module ?? 'http', [
+        $urlSegura = self::redactarUri($url);
+        self::log($level, sprintf('HTTP Request: %s %s', $method, $urlSegura), $module ?? 'http', [
             'method' => $method,
-            'url' => $url,
+            'url' => $urlSegura,
             'status_code' => $statusCode,
             'response_time' => round($responseTime, 4) . 's',
         ]);
@@ -596,6 +597,8 @@ class Loggin
 
     /**
      * Los valores de claves con nombre de secreto no llegan al log, en ningún nivel del contexto.
+     * Los identificadores personales directos (teléfono/sender_id/RUT) se enmascaran dejando
+     * solo los últimos 4 caracteres: alcanzan para correlacionar sin guardar el dato completo.
      *
      * @param array<mixed> $context
      *
@@ -609,12 +612,48 @@ class Loggin
                 && preg_match('/pass(word)?|secret|token|api_?key|authorization|cookie|csrf/i', $key) === 1
             ) {
                 $context[$key] = '[oculto]';
+            } elseif (
+                is_string($key)
+                && preg_match('/(^|_)(sender_id|senderid|telefono|phone|celular|rut)(_|$)/i', $key) === 1
+                && (is_string($value) || is_int($value))
+            ) {
+                $context[$key] = self::mascararIdentificador((string) $value);
             } elseif (is_array($value)) {
                 $context[$key] = self::redact($value);
             }
         }
 
         return $context;
+    }
+
+    /** Deja visibles solo los últimos 4 caracteres del identificador. */
+    private static function mascararIdentificador(string $valor): string
+    {
+        return strlen($valor) <= 4 ? '***' : '***' . substr($valor, -4);
+    }
+
+    /**
+     * Enmascara los segmentos largos de la ruta y los parámetros sensibles de la
+     * query: las URLs del panel llevan tokens de empresa/troncal en la ruta
+     * (p. ej. /api/wh/{canal}/{tokenEmpresa}/{tokenTrunk}) y no deben quedar en logs.
+     */
+    private static function redactarUri(string $uri): string
+    {
+        $base = parse_url($uri);
+        $ruta = (string) ($base['path'] ?? $uri);
+        $ruta = preg_replace_callback(
+            '#[A-Za-z0-9_\-]{32,}#',
+            static fn (array $coincidencias): string => self::mascararIdentificador($coincidencias[0]),
+            $ruta,
+        ) ?? $ruta;
+
+        $query = '';
+        if (!empty($base['query'])) {
+            parse_str((string) $base['query'], $parametros);
+            $query = '?' . http_build_query(self::redact($parametros));
+        }
+
+        return $ruta . $query;
     }
 
     private static function prepareLogData(string $level, string $message, string $module, array $context): array
@@ -651,7 +690,7 @@ class Loggin
             if (!isset($context['request']) && isset($_SERVER['REQUEST_METHOD'])) {
                 $data['request'] = [
                     'method' => $_SERVER['REQUEST_METHOD'] ?? '',
-                    'uri' => $_SERVER['REQUEST_URI'] ?? '',
+                    'uri' => self::redactarUri((string) ($_SERVER['REQUEST_URI'] ?? '')),
                     // La IP del cliente, no la del proxy (respeta trusted_proxies)
                     'ip' => Request::clientIp(),
                     'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
