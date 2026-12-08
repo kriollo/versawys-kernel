@@ -181,6 +181,7 @@ if ($uri !== '/' && file_exists($projectRoot . $uri)) {
         'mp3',
         'wav',
         'json',
+        'webmanifest',
         'xml',
         'txt',
     ];
