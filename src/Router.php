@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace versaWYS\kernel;
 
+use app\models\Users;
 use Composer\InstalledVersions;
 use Error;
 use Exception;
@@ -303,8 +304,21 @@ class Router
             $customAdminUrl = $config['admin']['custom_url'] ?? 'admin';
             $hideDefault = $config['admin']['hide_default'] ?? false;
 
-            // Bloquear acceso a /admin/ si está oculto
+            // Bloquear acceso a /admin/ si está oculto (salvo superadmin con sesión, que
+            // se redirige a la URL real del panel: revisar/apoyar clientes sin perder el 404
+            // que oculta la ruta a visitantes anónimos y escáneres).
             if ($hideDefault && (str_starts_with($url, '/admin/') || $url === '/admin')) {
+                if (self::sesionEsSuperadmin()) {
+                    $destino = '/' . trim($customAdminUrl, '/') . substr($url, strlen('/admin'));
+                    $consulta = parse_url((string) $request->getUrl(), PHP_URL_QUERY);
+                    if (is_string($consulta) && $consulta !== '') {
+                        $destino .= '?' . $consulta;
+                    }
+                    Response::redirect($destino);
+
+                    return true;
+                }
+
                 return $this->respondNotFound($request, $config, 'Página no encontrada');
             }
 
@@ -791,6 +805,28 @@ class Router
     /**
      * Centraliza la respuesta para rutas no encontradas o errores internos.
      */
+    /** ¿La sesión web actual pertenece a un superadmin? (sin sesión siempre falso). */
+    private static function sesionEsSuperadmin(): bool
+    {
+        $sesion = $GLOBALS['session'] ?? null;
+        if (!$sesion instanceof Session) {
+            return false;
+        }
+
+        $idUser = (int) $sesion->get('id_user');
+        if ($idUser <= 0) {
+            return false;
+        }
+
+        try {
+            $usuario = (new Users())->findWithCompany($idUser);
+
+            return is_array($usuario) && ($usuario['role'] ?? '') === 'superadmin';
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     private function respondNotFound($request, array $config, string $e = 'ruta no encontrada'): bool|string
     {
         // Un 404 no es un fallo del sistema: nivel notice, sin traza (los escáneres generan miles)
