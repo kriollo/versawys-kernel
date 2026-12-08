@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ## [Sin publicar]
 
+## [4.1.4] - 2026-12-07
+
+### Corregido
+- El `Permissions-Policy` por defecto incluía `bluetooth=()`, feature que Chrome ya no reconoce y reporta como error en consola («Unrecognized feature: 'bluetooth'»). Se retira del default (los proyectos que lo copiaron a su `config.json` deben quitarlo también).
+
 ## [4.1.3] - 2026-12-07
 
 ### Corregido
