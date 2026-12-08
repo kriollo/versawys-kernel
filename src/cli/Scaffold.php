@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace versaWYS\kernel\cli;
 
+use InvalidArgumentException;
 use RuntimeException;
 
 /**
@@ -106,6 +107,17 @@ final class Scaffold
      */
     private static function vars(string $name): array
     {
+        // El nombre se inyecta en clase, tabla, URL y rutas de archivo: solo
+        // identificadores StudlyCase puros (letras y números, empezando con
+        // letra). Cualquier otra cosa —símbolos, espacios, separadores—
+        // generaría PHP inválido o rutas inesperadas: se rechaza antes de
+        // escribir el primer archivo.
+        if (preg_match('/^[A-Za-z][A-Za-z0-9]*$/', $name) !== 1) {
+            throw new InvalidArgumentException(
+                "Nombre inválido «{$name}»: usa solo letras y números, empezando con letra (ej: ReportesMensuales).",
+            );
+        }
+
         $class = ucfirst($name);
 
         return [

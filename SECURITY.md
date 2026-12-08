@@ -27,6 +27,7 @@ Qué hace el kernel cuando una protección no puede funcionar. La regla: nunca f
 | Habilidad de `Gate` no definida o política sin el método | Se niega: `allows` es false y `authorize` responde 403. | Aviso en el log `security`. |
 | Trabajo de la cola que falla | Se reintenta con espera creciente. Agotados los intentos, queda fallido; nunca se descarta en silencio. | Error en el log `queue`; `php versaCLI app:queue:failed`. |
 | Ruta de `Storage` con `..`, absoluta o con byte nulo | Se rechaza con `InvalidArgumentException`, sin tocar el disco. | La excepción llega al `ErrorHandler`: 500 y log. |
+| Nombre inválido en el scaffolder (`Scaffold::vars()`) | Se rechaza con `InvalidArgumentException` antes de escribir cualquier archivo: un nombre con símbolos, espacios o separadores generaba PHP inválido (clase/ruta) en silencio. La tabla no era inyectable (VersaORM escapa identificadores), el daño era integridad del código generado. | El mensaje del CLI indica el formato válido (StudlyCase: letras y números empezando con letra); cubierto por `ScaffoldNameInjectionSecurityTest`. |
 
 ## Superficie expuesta sin sesión
 

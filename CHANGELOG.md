@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ## [Sin publicar]
 
+## [4.1.5] - 2026-12-07
+
+### Seguridad
+- El scaffolder (`Scaffold::vars()`, usado por `module/request/job/test/factory/cron`) no validaba el nombre recibido por CLI: uno con `;`, comillas o separadores generaba clases y rutas con errores de sintaxis PHP en silencio, y nombres con `../` producían rutas inesperadas. Ahora se exige un identificador StudlyCase puro y se rechaza con `InvalidArgumentException` antes de escribir cualquier archivo (suite `ScaffoldNameInjectionSecurityTest`). La tabla ya era segura en runtime: VersaORM escapa identificadores (`quoteIdentifier`).
+
 ## [4.1.4] - 2026-12-07
 
 ### Corregido
