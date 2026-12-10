@@ -7,7 +7,7 @@ Qué protege el kernel, de quién y dónde termina su responsabilidad. Sirve par
 | Activo | Dónde vive |
 |---|---|
 | `session.key` (firma de JWT y de `/up`), credenciales de base de datos y SMTP | `config.json`, fuera de git y de la raíz web |
-| Sesión del usuario | Cookie de sesión PHP + JWT firmado con `session.key`, con `jti` revocable |
+| Sesión del usuario | Cookie de sesión PHP + JWT firmado con `session.key`, con `jti` revocable; nombres de cookie propios por app (`token_name`/`session_name`) para que apps que comparten host no se pisen la sesión |
 | Datos de los clientes de cada empresa | Base de datos, aislados por `empresaSelected['id']` de la sesión |
 | Archivos subidos | `public/` (sin ejecución de PHP) y carpetas de la aplicación |
 | Archivos privados de la aplicación | `Storage`, en `versaWYS/storage`, que el servidor web no sirve |

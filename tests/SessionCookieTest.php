@@ -6,6 +6,7 @@ namespace versaWYS\kernel\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use versaWYS\kernel\Session;
 
 final class SessionCookieTest extends TestCase
 {
@@ -83,5 +84,89 @@ final class SessionCookieTest extends TestCase
         unlink($script);
 
         self::assertStringEndsWith($expected ? 'con-sesion' : 'sin-sesion', trim($output), $output);
+    }
+
+    /**
+     * @return iterable<string, array{0: mixed, 1: string}>
+     */
+    public static function tokenNames(): iterable
+    {
+        yield 'nombre propio de la app' => ['tknHash_bot', 'tknHash_bot'];
+        yield 'sin clave configurada: default histórico' => [null, 'tknHash'];
+        yield 'vacío: default histórico' => ['', 'tknHash'];
+        yield 'caracteres inválidos: default histórico' => ['tkn Hash; inyectada', 'tknHash'];
+        yield 'no-string: default histórico' => [123, 'tknHash'];
+    }
+
+    /**
+     * El nombre de la cookie JWT es configurable por app (default `tknHash`).
+     * Varias apps en el mismo host —`localhost` en distintos puertos— comparten
+     * cookies porque el navegador ignora el puerto: con el mismo nombre, el
+     * login de una app pisa la cookie de la otra.
+     */
+    #[DataProvider('tokenNames')]
+    public function testTokenCookieName(mixed $configured, string $expected): void
+    {
+        $previous = $GLOBALS['config'] ?? null;
+        $GLOBALS['config'] = ['session' => ['user_cookie' => ['token_name' => $configured]]];
+        try {
+            self::assertSame($expected, Session::tokenCookieName());
+        } finally {
+            $GLOBALS['config'] = $previous;
+        }
+    }
+
+    /**
+     * End-to-end en subproceso: la app emite su JWT bajo su propio nombre de
+     * cookie y su cookie de sesión PHP lleva su propio nombre; el mismo JWT
+     * presentado bajo el nombre de otra app (`tknHash`) no autentica.
+     */
+    public function testEachAppUsesItsOwnCookieNames(): void
+    {
+        $script = tempnam(sys_get_temp_dir(), 'ses') . '.php';
+        $config = require __DIR__ . '/../src/config/config.default.php';
+        $config['logging']['dir'] = sys_get_temp_dir() . '/versawys-test-logs/';
+        $config['session']['key'] = 'clave-de-prueba-por-app-0123456789abcdef';
+        $config['session']['user_cookie']['token_name'] = 'tknHash_bot';
+        $config['session']['user_cookie']['session_name'] = 'VERSABOTSESSID';
+        $config['session']['user_cookie']['secure'] = false;
+        file_put_contents($script, '<?php
+            require '
+        . var_export(__DIR__ . '/../vendor/autoload.php', true)
+        . ';
+            $GLOBALS["config"] = '
+        . var_export($config, true)
+        . ';
+            session_save_path(sys_get_temp_dir());
+            class CapturaCookie
+            {
+                public array $sets = [];
+                public function set($k, $v, ...$rest): void { $this->sets[] = [$k, $v]; $_COOKIE[$k] = $v; }
+                public function has($k): bool { return is_string($_COOKIE[$k] ?? null); }
+                public function get($k, $d = null) { return $_COOKIE[$k] ?? $d; }
+                public function delete($k): void { unset($_COOKIE[$k]); }
+            }
+            $GLOBALS["cookie"] = new CapturaCookie();
+            $s = new versaWYS\kernel\Session(3600);
+            $s->setUserSession(["id" => 7, "empresa_id" => 3], "off");
+            $nombreUsado = $GLOBALS["cookie"]->sets[0][0] ?? null;
+            $jwt = $GLOBALS["cookie"]->sets[0][1] ?? "";
+            $aceptaPropio = $s->checkUserSession();
+            versaWYS\kernel\Session::resetRequestState();
+            unset($_COOKIE["tknHash_bot"]);
+            $_COOKIE["tknHash"] = $jwt;
+            $aceptaAjeno = $s->checkUserSession();
+            echo json_encode([session_name(), $nombreUsado, $aceptaPropio, $aceptaAjeno]) . PHP_EOL;
+        ');
+
+        $output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script) . ' 2>&1');
+        unlink($script);
+
+        preg_match('/^\[.*\]$/m', $output, $json);
+        self::assertSame(
+            ['VERSABOTSESSID', 'tknHash_bot', true, false],
+            json_decode($json[0] ?? 'null', true),
+            $output,
+        );
     }
 }

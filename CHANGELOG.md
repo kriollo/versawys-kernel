@@ -2,7 +2,10 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [4.1.7] - 2026-12-10
+
+### Seguridad
+- **Aislamiento de sesión entre apps que comparten host.** El nombre de la cookie JWT (`session.user_cookie.token_name`, default histórico `tknHash`) y de la cookie de sesión PHP (`session.user_cookie.session_name`, default `PHPSESSID`) ahora son configurables por app vía `Session::tokenCookieName()` / `Session::sessionCookieName()`. Las cookies ignoran el puerto: dos apps en `localhost` con puertos distintos (o subdominios del mismo dominio) compartían ambos nombres, el login de una pisaba la cookie de la otra y, validada con otra `session.key`, la sesión se percibía cerrada. Cada app debe declarar nombres propios; los consumidores que lean la cookie directamente deben usar `Session::tokenCookieName()` en vez del literal. Suite `SessionCookieTest`.
 
 ## [4.1.5] - 2026-12-07
 

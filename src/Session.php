@@ -64,6 +64,12 @@ class Session
             return;
         }
 
+        // Nombre propio de la cookie de sesion por app (aislamiento entre apps que
+        // comparten host: sin esto todas usan PHPSESSID y comparten $_SESSION)
+        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+            session_name(self::sessionCookieName());
+        }
+
         if (session_status() === PHP_SESSION_NONE) {
             if (!session_start()) {
                 Loggin::error('Failed to start session', 'Session', error_get_last());
@@ -97,6 +103,38 @@ class Session
                 $this->setCSRFToken();
             }
         }
+    }
+
+    /**
+     * Nombre de la cookie del JWT de sesión.
+     *
+     * Por defecto `tknHash` (compatibilidad), pero cada app debe declarar el
+     * suyo (`session.user_cookie.token_name`) cuando varias apps comparten
+     * host —en desarrollo `localhost` en distintos puertos, o subdominios del
+     * mismo dominio base—: las cookies ignoran el puerto, así que un nombre
+     * común hace que el login de una app pise (y al validarse con otra clave,
+     * invalide) la sesión de la otra.
+     */
+    public static function tokenCookieName(): string
+    {
+        return self::validCookieName($GLOBALS['config']['session']['user_cookie']['token_name'] ?? null, 'tknHash');
+    }
+
+    /**
+     * Nombre de la cookie de sesión PHP (`session_name()`).
+     * Mismo motivo que tokenCookieName(): por defecto `PHPSESSID`; cada app
+     * que comparte host con otras debe declarar el suyo
+     * (`session.user_cookie.session_name`) para no compartir `$_SESSION`.
+     */
+    public static function sessionCookieName(): string
+    {
+        return self::validCookieName($GLOBALS['config']['session']['user_cookie']['session_name'] ?? null, 'PHPSESSID');
+    }
+
+    /** Solo nombres de cookie/sesión válidos (token RFC 6265); cualquier otra cosa cae al default. */
+    private static function validCookieName(mixed $name, string $default): string
+    {
+        return is_string($name) && preg_match('/^[A-Za-z0-9_-]+$/', $name) === 1 ? $name : $default;
     }
 
     /**
@@ -492,7 +530,7 @@ class Session
             );
         if ($config['session']['user_cookie']['enable']) {
             $cookie->set(
-                'tknHash',
+                self::tokenCookieName(),
                 $jwt,
                 $lifetime,
                 $config['session']['user_cookie']['domain'],
@@ -564,7 +602,7 @@ class Session
             }
 
             if (!is_int($userId) || $userId <= 0 || !is_int($empresaId) || $empresaId <= 0) {
-                $currentToken = $cookie->get('tknHash');
+                $currentToken = $cookie->get(self::tokenCookieName());
                 // @mago-expect lint:no-insecure-comparison (compara contra literales, no contra un secreto)
                 if (is_string($currentToken) && $currentToken !== '' && $currentToken !== 'undefined') {
                     try {
@@ -626,7 +664,7 @@ class Session
 
             // Para session refresh, mantener el tipo de sesión actual (con o sin "remember me")
             // Verificar si la sesión actual tenía "remember me" activado
-            $currentToken = $cookie->get('tknHash');
+            $currentToken = $cookie->get(self::tokenCookieName());
             $isRememberSession = false;
 
             if ($currentToken) {
@@ -665,7 +703,7 @@ class Session
             // Establecer nueva cookie
             if ($config['session']['user_cookie']['enable']) {
                 $cookie->set(
-                    'tknHash',
+                    self::tokenCookieName(),
                     $jwt,
                     $expirationTime,
                     $config['session']['user_cookie']['domain'],
@@ -726,7 +764,7 @@ class Session
             }
 
             // 2. Verificar que existe el token JWT en las cookies
-            if (!$cookie->has('tknHash')) {
+            if (!$cookie->has(self::tokenCookieName())) {
                 if ($debug) {
                     Loggin::debug('[Session::checkUserSession] Token JWT no encontrado en cookies', 'Session');
                 }
@@ -735,7 +773,7 @@ class Session
             }
 
             // 3. Obtener y validar el token JWT
-            $jwt = $cookie->get('tknHash');
+            $jwt = $cookie->get(self::tokenCookieName());
             if (!is_string($jwt) || $jwt === '' || $jwt === 'undefined' || $jwt === 'null') {
                 if ($debug) {
                     Loggin::debug('[Session::checkUserSession] Token JWT vacío o inválido: ' . $jwt, 'Session');

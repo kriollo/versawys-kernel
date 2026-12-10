@@ -72,6 +72,8 @@ return [
         'lifetime' => 36_000,
         'user_cookie' => [
             'domain' => '',
+            'token_name' => 'tknHash', // cookie JWT: unico por app si varias comparten host (puertos/subdominios); ver Session::tokenCookieName()
+            'session_name' => 'PHPSESSID', // cookie de sesion PHP: unico por app si comparten host; ver Session::sessionCookieName()
             'enable' => true,
             'key_encript' => '', // config:init genera una clave aleatoria
             'lifetime' => 36_000,

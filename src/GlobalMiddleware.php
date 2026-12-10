@@ -471,8 +471,8 @@ class GlobalMiddleware
 
         // Como el logout: el JWT de la cookie queda revocado. Sin esto, el login lo vería como una
         // sesión abierta y devolvería al panel, que volvería a cerrarla: un bucle de redirecciones
-        $session->revokeToken($cookie?->get('tknHash'));
-        $cookie?->delete('tknHash');
+        $session->revokeToken($cookie?->get(Session::tokenCookieName()));
+        $cookie?->delete(Session::tokenCookieName());
         $session->destroy();
         if (!$request->isApiCall()) {
             Response::redirect('/' . $config['admin']['custom_url'] . '/login?motivo=' . $motivo);
