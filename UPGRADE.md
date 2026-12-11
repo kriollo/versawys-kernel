@@ -1,5 +1,6 @@
 # Guía de actualización
 
+
 ## Contrato kernel ↔ app
 
 El panel base (`app/models`, `app/services`) se copia en cada proyecto y el kernel llama a algunos de sus métodos. La lista está en `CheckDeployCommand::APP_CONTRACT`:
@@ -12,6 +13,10 @@ El panel base (`app/models`, `app/services`) se copia en cada proyecto y el kern
 | `app\services\MailService` | `enviarTemplate` |
 
 **Agregar algo a esta lista o cambiar una firma es un cambio de versión mayor.** `php versaCLI app:check:deploy` falla si al proyecto le falta alguno.
+
+## 4.1.7 → 4.1.8 (sin cambios incompatibles)
+
+`composer update versawys/kernel`. El closure de `app/errors.php` ahora también recibe los errores fatales (memoria agotada, tiempo máximo) como `ErrorException`; si el proyecto no tiene `app/errors.php`, nada cambia.
 
 ## 3.17.2 → 3.17.3
 

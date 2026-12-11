@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace versaWYS\kernel;
 
+use ErrorException;
 use Throwable;
 use VersaORM\VersaORMException;
 use versaWYS\kernel\model\OrmFactory;
@@ -66,6 +67,15 @@ class ErrorHandler
             ]);
         }
 
+        self::reportToApp($e);
+    }
+
+    /**
+     * Pasa el error al closure de `app/errors.php`, si el proyecto lo tiene. Lo usan las excepciones no controladas
+     * y los errores fatales (memoria agotada, tiempo máximo), que son justo los de un servidor sobrecargado.
+     */
+    private static function reportToApp(Throwable $e): void
+    {
         $file = getcwd() . '/app/errors.php';
         if (!is_file($file)) {
             return;
@@ -293,6 +303,21 @@ class ErrorHandler
             ];
 
             self::logError($errorData);
+
+            // A app/errors.php como ErrorException. Con la memoria agotada hace falta un margen para registrar.
+            $limite = (string) ini_get('memory_limit');
+            if ($limite !== '-1') {
+                ini_set('memory_limit', (string) (memory_get_usage() + (32 * 1024 * 1024)));
+            }
+            self::reportToApp(
+                new ErrorException(
+                    $error['message'] . " (memory_limit {$limite})",
+                    0,
+                    $error['type'],
+                    $error['file'],
+                    $error['line'],
+                ),
+            );
 
             // Solo mostrar error detallado en modo debug
             global $config;

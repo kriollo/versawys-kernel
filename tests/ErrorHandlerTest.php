@@ -144,6 +144,43 @@ final class ErrorHandlerTest extends TestCase
         }
     }
 
+    /** Un error fatal (memoria agotada) también llega a app/errors.php, con margen de memoria para registrarlo. */
+    public function testUnErrorFatalTambienLlegaAAppErrorsPhp(): void
+    {
+        $proyecto = sys_get_temp_dir() . '/versawys-fatal-' . bin2hex(random_bytes(4));
+        mkdir($proyecto . '/app', 0o777, true);
+        $registro = $proyecto . '/reportado.txt';
+        file_put_contents(
+            $proyecto . '/app/errors.php',
+            '<?php return static function (Throwable $e): void { $relleno = str_repeat("x", 4_000_000); file_put_contents('
+            . var_export($registro, true)
+            . ', $e::class . ": " . $e->getMessage()); };',
+        );
+        file_put_contents(
+            $proyecto . '/fatal.php',
+            '<?php require '
+            . var_export(dirname(__DIR__) . '/vendor/autoload.php', true)
+            . ';'
+            . ' versaWYS\\kernel\\ErrorHandler::initialize(); $x = []; while (true) { $x[] = str_repeat("x", 1_000_000); }',
+        );
+
+        try {
+            exec(
+                'cd '
+                . escapeshellarg($proyecto)
+                . ' && '
+                . escapeshellarg(PHP_BINARY)
+                . ' -d memory_limit=32M fatal.php 2>&1',
+            );
+            self::assertFileExists($registro);
+            self::assertStringStartsWith('ErrorException: Allowed memory size', (string) file_get_contents($registro));
+            self::assertStringContainsString('(memory_limit 32M)', (string) file_get_contents($registro));
+        } finally {
+            // El kernel también deja su carpeta de logs en el proyecto
+            exec('rm -rf ' . escapeshellarg($proyecto));
+        }
+    }
+
     private function explota(bool $debug, array $server = []): array
     {
         $GLOBALS['debug'] = $debug;

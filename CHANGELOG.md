@@ -2,6 +2,11 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [4.1.8] - 2026-12-11
+
+### Agregado
+- **Los errores fatales también llegan a `app/errors.php`.** Memoria agotada, tiempo máximo de ejecución y demás errores fatales (los típicos de un servidor sobrecargado) solo quedaban en el log: `handleShutdown` no pasaba por el reportero de la aplicación. Ahora le entrega un `ErrorException` con el mensaje, el archivo, la línea y el `memory_limit` original, después de darle 32 MB de margen para que pueda registrar (p. ej. una incidencia en la base). Suite `ErrorHandlerTest::testUnErrorFatalTambienLlegaAAppErrorsPhp`, con un fatal real en un subproceso.
+
 ## [4.1.7] - 2026-12-10
 
 ### Seguridad
