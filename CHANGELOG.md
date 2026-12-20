@@ -2,6 +2,11 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [4.1.9] - 2026-12-20
+
+### Cambiado
+- **`.htaccess` del esqueleto: JS y CSS se revalidan siempre.** Los nombres de los módulos no llevan hash y los imports entre ellos van sin `?v=`, así que la caché de 1 semana podía mezclar módulos viejos y nuevos tras compilar (navegador y proxy como Cloudflare). Ahora JS/CSS llevan `Cache-Control: no-cache` (304 vía ETag), como ya usaban versaWYS, versaWYSDTE y versaREMUNE; `app:kernel:publish` deja de reportarlo como diferencia en esos proyectos.
+
 ## [4.1.8] - 2026-12-11
 
 ### Agregado
