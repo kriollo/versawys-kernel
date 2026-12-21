@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [4.1.10] - 2026-12-21
+
+### Seguridad
+- **Los comodines de `filter` se buscan literales.** `getParamsPaginate` arma el LIKE con `ESCAPE '!'` y escapa `!`, `%` y `_` del texto del cliente: antes `filter=%` devolvía todo el listado (y forzaba el scan completo) y `_` actuaba de comodín de un carácter. No era inyección (el valor siempre iba ligado), pero ampliaba la búsqueda sin querer. De paso, en PostgreSQL un texto terminado en `\` ya no responde 500 (`\` era el escape por defecto del LIKE): ahora se busca literal.
+- **`allowedFilters` acepta el tipo del valor.** Una entrada puede ser `['column' => 'tabla.col', 'type' => 'bool']` (también `int`, `float` o `string`): el valor se convierte y uno inválido se descarta antes de llegar al motor. Antes, `externalFilters=status=no-boolean` contra una columna booleana de PostgreSQL terminaba en un 500 genérico.
+- **Lista blanca de orden por listado.** `getParamsPaginate` acepta `allowedOrder`: las columnas fuera de ella caen al orden por defecto. Vacía mantiene el comportamiento anterior (cualquier identificador salvo los de nombre sensible), así que no cambia nada para quien no la pase. La lista solo filtra el orden que manda el cliente: `orderDefault` lo escribe el programador y no necesita estar en ella (sigue validándose como identificador).
+
+### Pruebas
+- `GlobalControllersTest`: filtros externos permitidos, tipo declarado, lista blanca de orden y escape de comodines del LIKE.
+
 ## [4.1.9] - 2026-12-20
 
 ### Cambiado

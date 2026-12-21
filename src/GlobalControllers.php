@@ -89,8 +89,12 @@ class GlobalControllers
      * marcadores `?` y sus valores van en `bindings`, para usarse como whereRaw($filter, $bindings).
      *
      * @param list<string> $filedsToFilters columnas sobre las que busca el texto libre (`filter`)
-     * @param array<int|string, string> $allowedFilters columnas que el cliente puede filtrar con `externalFilters`
-     *                                                  (`col=valor AND col2>valor2`). Acepta `'col'` o `'nombreCliente' => 'tabla.col'`.
+     * @param array<int|string, string|array{column: string, type?: 'bool'|'int'|'float'|'string'}> $allowedFilters
+     *        columnas que el cliente puede filtrar con `externalFilters` (`col=valor AND col2>valor2`).
+     *        Acepta `'col'`, `'nombreCliente' => 'tabla.col'` o `'nombreCliente' => ['column' => 'tabla.col', 'type' => 'bool']`.
+     *        Con `type`, el valor se convierte y uno inválido se descarta antes de llegar al motor.
+     * @param list<string> $allowedOrder columnas por las que el cliente puede ordenar. Vacío mantiene el
+     *        comportamiento anterior: cualquier identificador salvo los de nombre sensible.
      *
      * @return array{page: int, per_page: int, filtro: string, order: string, externalFilters: string, limit: string, filter: string, bindings: list<mixed>, allParams: array<array-key, mixed>, offset: int, limitNumber: int}
      */
@@ -100,6 +104,7 @@ class GlobalControllers
         bool $inmediateExternalFilter = true,
         string $orderDefault = 'id,asc',
         array $allowedFilters = [],
+        array $allowedOrder = [],
     ): array {
         // ponytail: tope fijo de filas por página; exportaciones mayores necesitan un endpoint por streaming
         // Solo valores escalares: page[]=1 o un filtro como arreglo (JSON) no son un número ni un texto
@@ -125,9 +130,10 @@ class GlobalControllers
         if ($fitro !== '' && $filedsToFilters !== []) {
             $likes = [];
             foreach ($filedsToFilters as $field) {
-                // Sin distinguir mayúsculas y válido para columnas no textuales, igual en MySQL y PostgreSQL
-                $likes[] = 'LOWER(CONCAT(' . $field . ", '')) LIKE ?";
-                $bindings[] = '%' . mb_strtolower($fitro) . '%';
+                // Sin distinguir mayúsculas y válido para columnas no textuales, igual en MySQL y PostgreSQL.
+                // ESCAPE '!': el texto buscado va literal; sin esto, % y _ del cliente actúan de comodines
+                $likes[] = 'LOWER(CONCAT(' . $field . ", '')) LIKE ? ESCAPE '!'";
+                $bindings[] = '%' . self::likeContains(mb_strtolower($fitro)) . '%';
             }
 
             $conditions[] = '(' . implode(' OR ', $likes) . ')';
@@ -137,7 +143,7 @@ class GlobalControllers
             'page' => $offset,
             'per_page' => $per_page,
             'filtro' => $fitro,
-            'order' => self::sanitizeOrder($scalar('order', $orderDefault), $orderDefault),
+            'order' => self::sanitizeOrder($scalar('order', $orderDefault), $orderDefault, $allowedOrder),
             'externalFilters' => $externalFilters,
             'limit' => sprintf('LIMIT %d , %d', $offset, $per_page),
             'filter' => implode(' AND ', $conditions),
@@ -150,17 +156,19 @@ class GlobalControllers
 
     /**
      * Convierte `col=valor AND col2>=valor2` en condiciones con marcadores. Las condiciones con
-     * formato inválido o sobre columnas no permitidas se descartan.
+     * formato inválido, sobre columnas no permitidas o con un valor que no calza con el tipo
+     * declarado se descartan.
      *
-     * @param array<int|string, string> $allowed
+     * @param array<int|string, string|array{column: string, type?: 'bool'|'int'|'float'|'string'}> $allowed
      *
      * @return array{0: list<string>, 1: list<mixed>}
      */
     private static function parseExternalFilters(string $raw, array $allowed): array
     {
         $columns = [];
-        foreach ($allowed as $key => $column) {
-            $columns[is_int($key) ? $column : $key] = $column;
+        foreach ($allowed as $key => $spec) {
+            $column = is_array($spec) ? $spec['column'] : $spec;
+            $columns[is_int($key) ? $column : $key] = $spec;
         }
 
         $conditions = [];
@@ -177,30 +185,79 @@ class GlobalControllers
                 continue;
             }
 
+            $spec = $columns[$m[1]];
+            $column = is_array($spec) ? $spec['column'] : $spec;
+            $type = is_array($spec) ? $spec['type'] ?? 'string' : null;
             $value = trim($m[3], " \t\"'");
-            $conditions[] = $columns[$m[1]] . ' ' . $m[2] . ' ?';
-            $bindings[] = match (true) {
-                strtolower($value) === 'true' => true,
-                strtolower($value) === 'false' => false,
-                is_numeric($value) => $value + 0, // @mago-expect lint:no-redundant-math (convierte "5" en 5 y "1.5" en 1.5)
-                default => $value,
-            };
+
+            if ($type !== null) {
+                [$valid, $value] = self::typedFilterValue($value, $type);
+                if (!$valid) {
+                    continue;
+                }
+            } else {
+                $value = match (true) {
+                    strtolower($value) === 'true' => true,
+                    strtolower($value) === 'false' => false,
+                    is_numeric($value) => $value + 0, // @mago-expect lint:no-redundant-math (convierte "5" en 5 y "1.5" en 1.5)
+                    default => $value,
+                };
+            }
+
+            $conditions[] = $column . ' ' . $m[2] . ' ?';
+            $bindings[] = $value;
         }
 
         return [$conditions, $bindings];
     }
 
     /**
-     * Solo `columna [asc|desc]`: la columna debe ser un identificador simple.
+     * Convierte el valor de un filtro al tipo declarado en `allowedFilters`.
+     *
+     * @param 'bool'|'int'|'float'|'string' $type
+     *
+     * @return array{0: bool, 1: mixed} [¿es válido?, valor]
      */
-    private static function sanitizeOrder(string $order, string $default): string
+    private static function typedFilterValue(string $value, string $type): array
     {
-        foreach ([$order, $default] as $candidate) {
-            // ponytail: lista negra mínima para no ordenar por secretos; pasar a lista blanca por
-            // listado si aparecen más columnas sensibles
+        return match ($type) {
+            'bool' => match (strtolower($value)) {
+                'true', '1' => [true, true],
+                'false', '0' => [true, false],
+                default => [false, null],
+            },
+            'int' => preg_match('/^-?\d+$/', $value) === 1 ? [true, (int) $value] : [false, null],
+            'float' => is_numeric($value) ? [true, (float) $value] : [false, null],
+            default => [true, $value],
+        };
+    }
+
+    /**
+     * Texto para un `LIKE '%texto%'` con `ESCAPE '!'`: sus comodines se buscan literales.
+     */
+    private static function likeContains(string $text): string
+    {
+        return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $text);
+    }
+
+    /**
+     * Solo `columna [asc|desc]`: la columna debe ser un identificador simple y, si se dio una
+     * lista blanca, la del cliente debe estar en ella (el default no necesita estarlo).
+     *
+     * @param list<string> $allowedOrder
+     */
+    private static function sanitizeOrder(string $order, string $default, array $allowedOrder = []): string
+    {
+        $allowed = array_map(strtolower(...), $allowedOrder);
+
+        // La lista blanca solo filtra lo que manda el cliente: el default lo escribe el programador
+        foreach ([[$order, $allowed], [$default, []]] as [$candidate, $permitidas]) {
+            // ponytail: lista negra mínima para no ordenar por secretos; la lista blanca por
+            // listado es la que cierra el resto
             if (
                 preg_match('/^([A-Za-z_][\w.]*)[,\s]*(asc|desc)?$/i', trim($candidate), $m) === 1
                 && preg_match('/password|token/i', $m[1]) !== 1
+                && ($permitidas === [] || in_array(strtolower($m[1]), $permitidas, true))
             ) {
                 return $m[1] . ' ' . strtoupper($m[2] ?? 'ASC');
             }
