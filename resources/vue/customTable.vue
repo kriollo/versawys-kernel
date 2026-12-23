@@ -109,6 +109,8 @@
         export?: boolean; // Para exportación Excel
         config?: any; // Configuración adicional (ej. decimales)
         valueAditional?: string; // Valor adicional (ej. % o MB)
+        moneda?: string; // Campo de la fila con el código de moneda (currency/money)
+        action?: string; // Acción al hacer clic (qr)
     }
 
     interface ColspanColumn {
@@ -151,7 +153,7 @@
         externalFilters: '',
         fieldOrder: 'id',
         orderDirection: 'asc',
-        perPage: () => (globalThis as any).AppConfig?.tabla?.perPage ?? 5,
+        perPage: () => (globalThis as any).AppConfig?.tabla?.perPage ?? 10,
         showPerPage: true,
         showExportExcel: true,
         showSearch: true,
@@ -205,11 +207,16 @@
     );
 
     // --- Responsive Functionality ---
-    const isSmallScreen = ref(false);
+    // Mobile first: bajo ANCHO_TARJETAS px de contenedor cada fila es una tarjeta (columna: valor)
+    // Más ancho, la vista compacta muestra las columnas que caben (medidas de verdad) y el resto se expande con «+»
+    const ANCHO_TARJETAS = 672;
+    const tarjetas = ref(false);
+    const anchoContenedor = ref(0);
+    const anchosColumna = reactive<Record<string, number>>({});
     const expandedRows = reactive<Record<string | number, boolean>>({});
     const tableContainer = ref<HTMLElement | null>(null);
-    const maxVisibleColumns = ref(10);
-    const viewMode = ref<'auto' | 'compact' | 'normal'>('normal');
+    // Auto: compacta sola en pantallas angostas (teléfono); el botón la fija en compacta o normal
+    const viewMode = ref<'auto' | 'compact' | 'normal'>('auto');
 
     let resizeObserver: ResizeObserver | null = null;
 
@@ -239,6 +246,10 @@
             clase: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300',
             icono: 'bi-dash-circle',
         };
+    // En tarjetas, la primera columna de texto (el nombre) es el título: no necesita etiqueta
+    const TITULO_TARJETA = 'text-base font-semibold text-gray-900 dark:text-white';
+    const esTituloTarjeta = (col: TableColumn): boolean =>
+        getVisibleColumns.value[0]?.field === col.field && (col.type === undefined || col.type === 'text');
     const esFija = (col: TableColumn): boolean =>
         col.fija ?? (col.type === 'actions' && configTabla.accionesFijas !== false);
     // Un proyecto puede registrar su visor (window.versaAbrirArchivo); sin él, el enlace abre otra pestaña
@@ -381,18 +392,50 @@
         });
     };
 
+    // Las columnas con `visible: false` viajan al exportar, pero no se dibujan
+    const columnasMostradas = computed(() => data.columns.filter(col => col.visible !== false));
+
+    // Cuántas columnas de datos caben: suma los anchos medidos (estimados si aún no se dibujan) después de lo fijo
+    const maxVisibleColumns = computed(() => {
+        const columnas = columnasMostradas.value;
+        const ancho = anchoContenedor.value;
+        if (ancho <= 0) {
+            return columnas.length;
+        }
+        const medida = (col: TableColumn): number => anchosColumna[col.field] ?? 140;
+        const fijo =
+            columnas.filter(col => col.type === 'actions').reduce((suma, col) => suma + medida(col), 0) +
+            (multipleSelected.value ? 48 : 0);
+        const datos = columnas.filter(col => col.type !== 'actions');
+        const total = datos.reduce((suma, col) => suma + medida(col), 0);
+        if (fijo + total <= ancho) {
+            return datos.length;
+        }
+        // Al compactar se suma la columna del botón «+» (48 px)
+        let usado = fijo + 48;
+        let caben = 0;
+        for (const col of datos) {
+            usado += medida(col);
+            if (usado > ancho) {
+                break;
+            }
+            caben++;
+        }
+        return Math.max(caben, 1);
+    });
+
     const shouldUseResponsiveMode = computed(() => {
+        if (tarjetas.value) {
+            return false;
+        }
         if (viewMode.value === 'compact') {
             return true;
         }
         if (viewMode.value === 'normal') {
             return false;
         }
-        return isSmallScreen.value;
+        return columnasMostradas.value.filter(col => col.type !== 'actions').length > maxVisibleColumns.value;
     });
-
-    // Las columnas con `visible: false` viajan al exportar, pero no se dibujan
-    const columnasMostradas = computed(() => data.columns.filter(col => col.visible !== false));
 
     const getVisibleColumns = computed(() => {
         const isResponsive = shouldUseResponsiveMode.value;
@@ -493,21 +536,33 @@
             resizeObserver = new ResizeObserver(entries => {
                 for (const entry of entries) {
                     const { width } = entry.contentRect;
-                    // Aproximación: 200px por columna promedio
-                    const calculatedCols = Math.floor((width - 150) / 200);
-                    maxVisibleColumns.value = Math.max(calculatedCols, 1);
-
-                    // Si hay desbordamiento o el ancho es pequeño, activar modo responsive
-                    const isOverflowing = tableContainer.value?.scrollWidth
-                        ? tableContainer.value.scrollWidth > width
-                        : false;
-                    isSmallScreen.value =
-                        width < 1024 || isOverflowing || maxVisibleColumns.value < data.columns.length - 1;
+                    anchoContenedor.value = width;
+                    tarjetas.value = width < ANCHO_TARJETAS;
                 }
             });
             resizeObserver.observe(tableContainer.value);
         }
     });
+
+    // Mide el ancho natural de cada columna dibujada como tabla (las ocultas conservan su última medida)
+    // Se mide con la tabla a su ancho natural (no estirada al 100 %) y se restaura en el mismo frame
+    // Un texto largo se ajusta en líneas, así que cada columna cuenta como máximo 320 px
+    const medirColumnas = () => {
+        const tabla = cajaTabla.value?.querySelector<HTMLElement>('table');
+        if (tarjetas.value || !tabla) {
+            return;
+        }
+        const previo = tabla.style.width;
+        tabla.style.width = 'max-content';
+        tabla.querySelectorAll<HTMLElement>('th[data-campo]').forEach(th => {
+            const campo = th.dataset.campo ?? '';
+            if (campo !== '') {
+                anchosColumna[campo] = Math.min(th.offsetWidth, 320);
+            }
+        });
+        tabla.style.width = previo;
+    };
+    watch(() => [data.columns, data.data, tarjetas.value], medirColumnas, { flush: 'post' });
 
     onUnmounted(() => {
         if (resizeObserver) {
@@ -883,7 +938,7 @@
 </script>
 
 <template>
-    <div ref="tableContainer" class="flex flex-col" :class="altoFijo ? 'flex-1 min-h-0 gap-3' : 'space-y-6'">
+    <div ref="tableContainer" class="flex flex-col" :class="altoFijo ? 'flex-1 min-h-0 gap-3' : 'space-y-4'">
         <!-- Top Controls Section -->
         <div :class="configTabla.botonesEnFila ? 'flex flex-wrap items-end gap-3' : ''">
             <!-- Wrapper to separate slots from table controls if needed -->
@@ -912,8 +967,9 @@
                     from="excel"
                     :list="['Exportar Página', 'Exportar todo']" />
 
-                <!-- Botón Modo Vista (Responsive) -->
+                <!-- Botón Modo Vista (Responsive); en tarjetas no aplica -->
                 <button
+                    v-if="!tarjetas"
                     type="button"
                     @click="toggleViewMode"
                     class="flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all border"
@@ -927,7 +983,9 @@
                             ? 'Pasar a vista compacta (columnas adaptables)'
                             : 'Pasar a vista normal (todas las columnas)'
                     ">
-                    <i :class="shouldUseResponsiveMode ? 'bi bi-grid-fill' : 'bi bi-grid-3x3-gap'"></i>
+                    <i
+                        :class="shouldUseResponsiveMode ? 'bi bi-grid-fill' : 'bi bi-grid-3x3-gap'"
+                        aria-hidden="true"></i>
                     <span class="hidden sm:inline">
                         {{ shouldUseResponsiveMode ? 'Vista Normal' : 'Vista Compacta' }}
                     </span>
@@ -957,7 +1015,7 @@
                         @click="clearFiler"
                         title="Limpiar búsqueda (Esc)"
                         aria-label="Limpiar búsqueda">
-                        <i class="bi bi-x-lg text-sm"></i>
+                        <i class="bi bi-x-lg text-sm" aria-hidden="true"></i>
                     </button>
                     <button
                         type="button"
@@ -974,7 +1032,7 @@
                         <span
                             v-if="loadingData"
                             class="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></span>
-                        <i v-else class="bi bi-search text-sm"></i>
+                        <i v-else class="bi bi-search text-sm" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>
@@ -983,15 +1041,19 @@
         <!-- Table Container -->
         <div
             ref="cajaTabla"
-            class="relative isolate min-h-[320px] overflow-auto rounded-2xl border border-gray-100 dark:border-gray-800 shadow-xl bg-white dark:bg-[#0a0a0a] w-full"
+            tabindex="0"
+            role="region"
+            :aria-label="tablaTitle || 'Tabla de datos'"
+            class="relative isolate overflow-auto rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#0a0a0a] w-full"
             :class="altoFijo ? 'flex-1' : ''">
             <table
                 :id="'table_' + idTable"
-                class="w-full text-sm text-left text-gray-500 dark:text-gray-400 table-auto">
+                class="w-full text-sm text-left text-gray-500 dark:text-gray-400"
+                :class="tarjetas ? 'block' : 'table-auto'">
                 <caption
                     v-if="tablaTitle !== ''"
                     class="font-bold text-left text-gray-900 bg-white dark:text-white dark:bg-[#0a0a0a] border-b border-gray-100 dark:border-gray-800"
-                    :class="altoFijo ? 'px-4 py-2 text-sm' : 'p-5 text-lg'">
+                    :class="[altoFijo ? 'px-4 py-2 text-sm' : 'px-4 py-3 text-base', tarjetas ? 'block' : '']">
                     <div class="flex justify-between items-center w-full">
                         <div class="flex items-center gap-2">
                             <div class="w-1 h-6 bg-brand rounded-full"></div>
@@ -1005,7 +1067,7 @@
 
                 <!-- Colspan Header -->
                 <thead
-                    v-if="data.colspan && data.colspan.length && !shouldUseResponsiveMode"
+                    v-if="data.colspan && data.colspan.length && !shouldUseResponsiveMode && !tarjetas"
                     class="text-xs uppercase bg-gray-50 dark:bg-gray-900 text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700">
                     <tr>
                         <th
@@ -1018,9 +1080,10 @@
                     </tr>
                 </thead>
 
-                <!-- Main Header -->
+                <!-- Main Header (en tarjetas cada valor lleva su título) -->
                 <thead
-                    class="sticky top-0 z-20 text-xs text-white uppercase bg-black dark:bg-black/90 border-b-2 border-brand">
+                    v-if="!tarjetas"
+                    class="sticky top-0 z-20 text-xs text-gray-600 bg-gray-50 dark:bg-gray-900 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700">
                     <tr>
                         <!-- Columna de selección -->
                         <th v-if="multipleSelected" class="w-12 text-center py-4 px-2 select-none">
@@ -1036,17 +1099,19 @@
                         <th
                             v-if="shouldUseResponsiveMode && getHiddenColumns.length > 0"
                             class="w-12 text-center py-4 px-2 select-none">
-                            <i class="bi bi-plus-square text-brand/60"></i>
+                            <i class="bi bi-plus-square text-brand/60" aria-hidden="true"></i>
                         </th>
 
                         <!--TODO: descartar columnas atributo visible: false-->
                         <th
                             scope="col"
                             v-for="col in getVisibleColumns"
+                            :key="col.field"
+                            :data-campo="col.field"
                             :class="[
-                                smallLine ? 'py-2 px-3' : 'py-4 px-6',
-                                'font-bold tracking-wider hover:bg-white/5 transition-colors cursor-pointer group select-none',
-                                esFija(col) ? 'sticky right-0 z-10 bg-black' : '',
+                                smallLine ? 'py-2 px-3' : 'py-3 px-4',
+                                'font-semibold hover:bg-gray-100 dark:hover:bg-white/5 transition-colors cursor-pointer group select-none',
+                                esFija(col) ? 'sticky right-0 z-10 bg-gray-50 dark:bg-gray-900' : '',
                             ]"
                             @click="
                                 col.type !== 'actions' && col.type !== 'file' && col.type !== 'position'
@@ -1059,25 +1124,28 @@
                                     v-if="col.type !== 'actions' && col.type !== 'file' && col.type !== 'position'"
                                     class="flex flex-col opacity-30 group-hover:opacity-100 transition-opacity">
                                     <i
-                                        class="bi bi-caret-up-fill text-[8px] leading-none"
+                                        class="bi bi-caret-up-fill text-[0.5rem] leading-none"
                                         :class="{
                                             'text-brand opacity-100':
                                                 data.meta.order[0] === col.field && data.meta.order[1] === 'asc',
-                                        }"></i>
+                                        }"
+                                        aria-hidden="true"></i>
                                     <i
-                                        class="bi bi-caret-down-fill text-[8px] leading-none"
+                                        class="bi bi-caret-down-fill text-[0.5rem] leading-none"
                                         :class="{
                                             'text-brand opacity-100':
                                                 data.meta.order[0] === col.field && data.meta.order[1] === 'desc',
-                                        }"></i>
+                                        }"
+                                        aria-hidden="true"></i>
                                 </div>
                             </div>
                         </th>
                     </tr>
                 </thead>
-                <tbody>
-                    <tr class="text-center" v-if="data.data.length === 0">
+                <tbody :class="tarjetas ? 'block' : ''">
+                    <tr class="text-center" :class="tarjetas ? 'block' : ''" v-if="data.data.length === 0">
                         <td
+                            :class="tarjetas ? 'block' : ''"
                             :colspan="
                                 shouldUseResponsiveMode && getHiddenColumns.length > 0
                                     ? getVisibleColumns.length + 1
@@ -1085,16 +1153,23 @@
                             "
                             class="py-12">
                             <div class="flex flex-col items-center justify-center text-gray-400 dark:text-gray-600">
-                                <i class="bi bi-inbox text-4xl mb-2 opacity-50"></i>
+                                <i class="bi bi-inbox text-4xl mb-2 opacity-50" aria-hidden="true"></i>
                                 <span class="text-base font-medium" v-html="msg"></span>
                             </div>
                         </td>
                     </tr>
                     <template :key="row.id ?? index" v-for="(row, index) in data.data">
                         <!-- Fila Principal -->
-                        <tr :class="classLineTable(row)" @dblclick="rowDblClick($event, row)">
+                        <tr
+                            :class="[
+                                classLineTable(row),
+                                tarjetas ? 'block px-4 py-3 border-b border-gray-100 dark:border-gray-800' : '',
+                            ]"
+                            @dblclick="rowDblClick($event, row)">
                             <!-- Selección -->
-                            <td v-if="multipleSelected" class="text-center align-middle w-12 py-2 px-2">
+                            <td
+                                v-if="multipleSelected"
+                                :class="tarjetas ? 'flex py-1' : 'text-center align-middle w-12 py-2 px-2'">
                                 <div class="flex justify-center">
                                     <check
                                         :id="`check-${row.id ?? index}`"
@@ -1116,17 +1191,32 @@
                                             : `bg-brand ${textoMarca} hover:scale-110 active:scale-95`
                                     "
                                     :title="expandedRows[row.id ?? index] ? 'Contraer fila' : 'Ver más detalles'">
-                                    <i :class="expandedRows[row.id ?? index] ? 'bi bi-dash' : 'bi bi-plus'"></i>
+                                    <i
+                                        :class="expandedRows[row.id ?? index] ? 'bi bi-dash' : 'bi bi-plus'"
+                                        aria-hidden="true"></i>
                                 </button>
                             </td>
 
                             <td
-                                :class="[
-                                    smallLine ? 'py-2 px-3' : 'py-4 px-6',
-                                    esFija(col) ? 'sticky right-0 z-10 bg-white dark:bg-[#0a0a0a]' : '',
-                                ]"
+                                :class="
+                                    tarjetas
+                                        ? [
+                                              'flex items-start gap-4 py-1.5 text-right',
+                                              col.type === 'actions' ? 'justify-end pt-3' : 'justify-between',
+                                              esTituloTarjeta(col) ? TITULO_TARJETA : '',
+                                          ]
+                                        : [
+                                              smallLine ? 'py-2 px-3' : 'py-3 px-4',
+                                              esFija(col) ? 'sticky right-0 z-10 bg-white dark:bg-[#0a0a0a]' : '',
+                                          ]
+                                "
                                 :key="col.field"
                                 v-for="col in getVisibleColumns">
+                                <span
+                                    v-if="tarjetas && col.type !== 'actions' && !esTituloTarjeta(col)"
+                                    class="shrink-0 text-left text-sm text-gray-600 dark:text-gray-300">
+                                    {{ col.title }}
+                                </span>
                                 <!--datetime-->
                                 <div v-if="col.type === 'datetime'" class="font-mono text-xs">
                                     <span>{{ convertDate(row[col.field]) }}</span>
@@ -1153,7 +1243,8 @@
                                                 row[col.field] == 1
                                                     ? 'bi-check-circle-fill'
                                                     : 'bi-dash-circle'
-                                            "></i>
+                                            "
+                                            aria-hidden="true"></i>
                                         {{
                                             row[col.field] == '1' ||
                                             row[col.field] == 'activo' ||
@@ -1170,7 +1261,10 @@
                                     <span
                                         class="inline-flex items-center justify-center px-3 py-1 text-xs font-bold leading-none rounded-full"
                                         :class="estadoBadge(col.type, row[col.field]).clase">
-                                        <i class="bi mr-1" :class="estadoBadge(col.type, row[col.field]).icono"></i>
+                                        <i
+                                            class="bi mr-1"
+                                            :class="estadoBadge(col.type, row[col.field]).icono"
+                                            aria-hidden="true"></i>
                                         {{ estadoBadge(col.type, row[col.field]).texto }}
                                     </span>
                                 </div>
@@ -1206,7 +1300,7 @@
                                     v-else-if="col.type === 'currency' || col.type === 'money'"
                                     class="font-mono font-bold"
                                     :class="configTabla.montosDerecha ? 'text-right' : ''">
-                                    {{ formatCurrency(row[col.field], row[col.moneda] || 'CLP') }}
+                                    {{ formatCurrency(row[col.field], (col.moneda && row[col.moneda]) || 'CLP') }}
                                 </div>
                                 <!--date: DD-MM-AAAA / number: miles con punto-->
                                 <div v-else-if="col.type === 'date'" class="whitespace-nowrap">
@@ -1222,7 +1316,9 @@
                                 <div v-else-if="col.type === 'file'" class="flex items-center gap-3">
                                     <div
                                         class="w-10 h-10 rounded-xl bg-gray-50 dark:bg-white/5 flex items-center justify-center border border-black/5 dark:border-white/5">
-                                        <i :class="['bi text-xl', getFileTypeIcon(row[col.field])]"></i>
+                                        <i
+                                            :class="['bi text-xl', getFileTypeIcon(row[col.field])]"
+                                            aria-hidden="true"></i>
                                     </div>
                                     <div class="flex flex-col">
                                         <a
@@ -1240,7 +1336,7 @@
                                         </a>
                                         <span
                                             v-if="col.valueAditional"
-                                            class="text-[10px] text-gray-500 uppercase font-black">
+                                            class="text-[0.625rem] text-gray-500 uppercase font-black">
                                             {{ row[col.valueAditional] }}
                                         </span>
                                     </div>
@@ -1260,8 +1356,8 @@
                                 <!--progress-->
                                 <div v-else-if="col.type === 'progress'" class="w-full min-w-[100px]">
                                     <div class="flex justify-between items-center mb-1">
-                                        <span class="text-[10px] font-black uppercase text-gray-400">Progreso</span>
-                                        <span class="text-[10px] font-mono font-bold">{{ row[col.field] }}%</span>
+                                        <span class="text-[0.625rem] font-black uppercase text-gray-400">Progreso</span>
+                                        <span class="text-[0.625rem] font-mono font-bold">{{ row[col.field] }}%</span>
                                     </div>
                                     <div class="w-full bg-gray-100 dark:bg-white/10 rounded-full h-1.5 overflow-hidden">
                                         <div
@@ -1299,7 +1395,7 @@
                                                 stroke-linecap="round"></circle>
                                         </svg>
                                         <span
-                                            class="absolute inset-0 flex items-center justify-center text-[8px] font-black">
+                                            class="absolute inset-0 flex items-center justify-center text-[0.5rem] font-black">
                                             {{ row[col.field] }}%
                                         </span>
                                     </div>
@@ -1330,7 +1426,7 @@
                                 <!--badge-->
                                 <div v-else-if="col.type === 'badge'" class="flex justify-start">
                                     <span
-                                        class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider"
+                                        class="px-2.5 py-0.5 rounded-full text-[0.625rem] font-black uppercase tracking-wider"
                                         :class="
                                             col.config?.classField
                                                 ? row[col.config.classField]
@@ -1347,10 +1443,11 @@
                                 <div v-else-if="col.type === 'copy'" class="flex items-center gap-2 group/copy">
                                     <span class="font-mono text-xs truncate max-w-[120px]">{{ row[col.field] }}</span>
                                     <button
+                                        aria-label="Copiar"
                                         @click="copyText(row[col.field])"
                                         class="p-1.5 rounded-lg bg-gray-50 dark:bg-white/5 opacity-0 group-hover/copy:opacity-100 transition-all hover:bg-brand"
                                         :class="hoverMarca">
-                                        <i class="bi bi-clipboard text-xs"></i>
+                                        <i class="bi bi-clipboard text-xs" aria-hidden="true"></i>
                                     </button>
                                 </div>
                                 <!--color-->
@@ -1358,7 +1455,7 @@
                                     <div
                                         class="w-4 h-4 rounded-full border border-black/10 dark:border-white/20"
                                         :style="{ backgroundColor: row[col.field] }"></div>
-                                    <span class="font-mono text-[10px] uppercase text-gray-500">
+                                    <span class="font-mono text-[0.625rem] uppercase text-gray-500">
                                         {{ row[col.field] }}
                                     </span>
                                 </div>
@@ -1368,7 +1465,8 @@
                                         v-for="i in 5"
                                         :key="i"
                                         class="bi"
-                                        :class="i <= Number(row[col.field]) ? 'bi-star-fill' : 'bi-star'"></i>
+                                        :class="i <= Number(row[col.field]) ? 'bi-star-fill' : 'bi-star'"
+                                        aria-hidden="true"></i>
                                 </div>
                                 <!--qr-->
                                 <div v-else-if="col.type === 'qr'" class="flex justify-start">
@@ -1420,20 +1518,30 @@
                                     </div>
                                 </div>
                                 <!--actions-->
-                                <div v-else-if="col.type === 'actions'" class="flex justify-start items-center gap-2">
-                                    <template v-for="action in col.buttons.filter(b => !b.menu)">
+                                <div
+                                    v-else-if="col.type === 'actions'"
+                                    class="flex items-center gap-2"
+                                    :class="tarjetas ? 'flex-wrap justify-end' : 'justify-start'">
+                                    <template v-for="action in (col.buttons ?? []).filter(b => !b.menu)">
                                         <!-- Loader condition -->
                                         <div
                                             v-if="action.loader && row[action.loader]"
                                             class="w-8 h-8 flex items-center justify-center">
-                                            <i class="bi bi-arrow-repeat animate-spin text-brand"></i>
+                                            <i
+                                                class="bi bi-arrow-repeat animate-spin text-brand"
+                                                aria-hidden="true"></i>
                                         </div>
                                         <button
                                             v-else
-                                            :class="computedActionClass(action, row)"
+                                            :class="[
+                                                computedActionClass(action, row),
+                                                tarjetas
+                                                    ? 'inline-flex items-center gap-1.5 min-h-11 px-3 rounded-lg border border-current/30 text-sm font-medium'
+                                                    : 'transform hover:scale-110 transition-transform duration-200',
+                                            ]"
                                             :key="action.id"
                                             :title="action.title"
-                                            class="transform hover:scale-110 transition-transform duration-200"
+                                            :aria-label="action.title"
                                             @click="
                                                 accion({
                                                     item: row,
@@ -1441,24 +1549,37 @@
                                                 })
                                             "
                                             v-if="!action.condition || action.condition_value == row[action.condition]">
-                                            <i :class="action.icon"></i>
+                                            <i :class="action.icon" aria-hidden="true"></i>
+                                            <!-- En tarjetas hay espacio: la acción lleva su nombre (más fácil de entender) -->
+                                            <span v-if="tarjetas || col.buttons?.some(b => b.menu)" class="ms-1">
+                                                {{ action.title }}
+                                            </span>
                                         </button>
                                     </template>
-                                    <template v-if="gruposMenu(col.buttons, row).length > 0">
+                                    <template v-if="gruposMenu(col.buttons ?? [], row).length > 0">
                                         <button
                                             type="button"
                                             title="Más acciones"
-                                            class="w-8 h-8 flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-800 dark:hover:text-white"
+                                            aria-label="Más acciones"
+                                            class="flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-800 dark:hover:text-white"
+                                            :class="
+                                                tarjetas
+                                                    ? 'min-h-11 gap-1 px-3 border border-gray-200 text-sm font-medium dark:border-gray-700'
+                                                    : 'w-8 h-8'
+                                            "
                                             @click="abrirMenu($event, `acciones-${uidMenu}-${index}`)">
-                                            <i class="bi bi-three-dots-vertical text-xl"></i>
+                                            <i class="bi bi-three-dots-vertical text-xl" aria-hidden="true"></i>
+                                            <span v-if="tarjetas">Más</span>
                                         </button>
                                         <div
                                             :id="`acciones-${uidMenu}-${index}`"
                                             popover
                                             class="w-64 p-1 rounded-xl border border-gray-200 bg-white text-gray-700 shadow-xl dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                                            <div v-for="grupo in gruposMenu(col.buttons, row)" :key="grupo.nombre">
+                                            <div
+                                                v-for="grupo in gruposMenu(col.buttons ?? [], row)"
+                                                :key="grupo.nombre">
                                                 <p
-                                                    class="px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wide text-gray-400">
+                                                    class="px-3 pt-2 pb-1 text-[0.6875rem] font-bold uppercase tracking-wide text-gray-400">
                                                     {{ grupo.nombre }}
                                                 </p>
                                                 <button
@@ -1475,7 +1596,9 @@
                                     </template>
                                 </div>
                                 <!--others-->
-                                <div v-else class="text-gray-700 dark:text-gray-300">
+                                <div
+                                    v-else
+                                    :class="tarjetas && esTituloTarjeta(col) ? '' : 'text-gray-700 dark:text-gray-300'">
                                     {{ row[col.field] }}
                                 </div>
                             </td>
@@ -1493,7 +1616,7 @@
                                         v-for="col in getHiddenColumns"
                                         :key="col.field"
                                         class="flex flex-col gap-2 p-3 rounded-xl bg-white/50 dark:bg-black/20 border border-black/5 dark:border-white/5">
-                                        <span class="text-[10px] font-black uppercase tracking-widest text-brand">
+                                        <span class="text-[0.625rem] font-black uppercase tracking-widest text-brand">
                                             {{ col.title }}
                                         </span>
                                         <div class="text-sm font-medium text-gray-800 dark:text-gray-200">
@@ -1545,7 +1668,12 @@
                                             </template>
                                             <template v-else-if="col.type === 'currency' || col.type === 'money'">
                                                 <span class="font-mono font-bold">
-                                                    {{ formatCurrency(row[col.field], row[col.moneda] || 'CLP') }}
+                                                    {{
+                                                        formatCurrency(
+                                                            row[col.field],
+                                                            (col.moneda && row[col.moneda]) || 'CLP',
+                                                        )
+                                                    }}
                                                 </span>
                                             </template>
                                             <template v-else-if="col.type === 'date'">
@@ -1556,7 +1684,9 @@
                                             </template>
                                             <template v-else-if="col.type === 'file'">
                                                 <div class="flex items-center gap-2">
-                                                    <i :class="['bi', getFileTypeIcon(row[col.field])]"></i>
+                                                    <i
+                                                        :class="['bi', getFileTypeIcon(row[col.field])]"
+                                                        aria-hidden="true"></i>
                                                     <a
                                                         :href="row[col.field]"
                                                         target="_blank"
@@ -1585,7 +1715,7 @@
                                                             class="h-full bg-brand"
                                                             :style="{ width: `${row[col.field]}%` }"></div>
                                                     </div>
-                                                    <span class="text-[10px] font-mono font-bold">
+                                                    <span class="text-[0.625rem] font-mono font-bold">
                                                         {{ row[col.field] }}%
                                                     </span>
                                                 </div>
@@ -1610,7 +1740,7 @@
                                             </template>
                                             <template v-else-if="col.type === 'badge'">
                                                 <span
-                                                    class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider"
+                                                    class="px-2.5 py-1 rounded-full text-[0.625rem] font-black uppercase tracking-wider"
                                                     :class="
                                                         col.config?.classField
                                                             ? row[col.config.classField]
@@ -1625,8 +1755,11 @@
                                             <template v-else-if="col.type === 'copy'">
                                                 <div class="flex items-center gap-2">
                                                     <span class="font-mono text-sm">{{ row[col.field] }}</span>
-                                                    <button @click="copyText(row[col.field])" class="text-brand">
-                                                        <i class="bi bi-clipboard"></i>
+                                                    <button
+                                                        aria-label="Copiar"
+                                                        @click="copyText(row[col.field])"
+                                                        class="text-brand">
+                                                        <i class="bi bi-clipboard" aria-hidden="true"></i>
                                                     </button>
                                                 </div>
                                             </template>
@@ -1646,7 +1779,8 @@
                                                         class="bi"
                                                         :class="
                                                             i <= Number(row[col.field]) ? 'bi-star-fill' : 'bi-star'
-                                                        "></i>
+                                                        "
+                                                        aria-hidden="true"></i>
                                                 </div>
                                             </template>
                                             <template v-else-if="col.type === 'qr'">
@@ -1688,7 +1822,10 @@
         </div>
 
         <!-- Pagination -->
-        <nav ref="pieTabla" class="flex flex-col md:flex-row justify-between items-center w-full px-2 gap-4">
+        <nav
+            v-show="Number(data.meta?.total ?? 0) > 0"
+            ref="pieTabla"
+            class="flex flex-col md:flex-row justify-between items-center w-full px-2 gap-4">
             <div
                 class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 bg-white dark:bg-[#0a0a0a] px-4 py-2 rounded-xl shadow-xs border border-gray-100 dark:border-gray-800">
                 <span>Mostrando</span>
@@ -1701,7 +1838,7 @@
             </div>
 
             <ul
-                class="inline-flex items-center -space-x-px text-sm bg-white dark:bg-[#0a0a0a] rounded-xl shadow-xs border border-gray-100 dark:border-gray-800 p-1">
+                class="inline-flex flex-wrap justify-center items-center -space-x-px text-sm bg-white dark:bg-[#0a0a0a] rounded-xl shadow-xs border border-gray-100 dark:border-gray-800 p-1">
                 <template v-if="Array.isArray(getLimitPages)">
                     <li>
                         <a
@@ -1712,10 +1849,10 @@
                                     : 'cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800'
                             "
                             @click="changePage('anterior')">
-                            <i class="bi bi-chevron-left"></i>
+                            <i class="bi bi-chevron-left" aria-hidden="true"></i>
                         </a>
                     </li>
-                    <li v-if="safeLimitPages.length > 1 && safeLimitPages[0] > 1">
+                    <li v-if="safeLimitPages.length > 1 && (safeLimitPages[0] ?? 1) > 1">
                         <a
                             class="flex items-center justify-center px-3 py-2 mx-0.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-white dark:hover:bg-gray-800 cursor-pointer transition-colors"
                             @click="changePage(1)">
@@ -1723,7 +1860,7 @@
                         </a>
                     </li>
 
-                    <li v-if="safeLimitPages.length > 1 && safeLimitPages[0] > 1">
+                    <li v-if="safeLimitPages.length > 1 && (safeLimitPages[0] ?? 1) > 1">
                         <span class="px-2 text-gray-400">...</span>
                     </li>
 
@@ -1766,7 +1903,7 @@
                                     : 'cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800'
                             "
                             @click="changePage('siguiente')">
-                            <i class="bi bi-chevron-right"></i>
+                            <i class="bi bi-chevron-right" aria-hidden="true"></i>
                         </a>
                     </li>
                 </template>
