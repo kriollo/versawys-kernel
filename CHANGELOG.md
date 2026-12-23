@@ -4,6 +4,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ## [Sin publicar]
 
+### Agregado
+- **`customTableSimple` ordena por columna** desde el encabezado: montos (`$1.234`), decimales, fechas `dd-mm-aaaa` y períodos («Noviembre 2026») por su valor; las celdas vacías van al final. Una columna `{ field, title, ordenarPor }` se ordena por otro campo.
+
 ### Cambiado
 - **`customTable` y `customTableSimple` al día con los proyectos** (`resources/vue`): tarjetas en el celular, acceso con teclado (región con nombre), 10 filas por página por defecto, encabezado claro y paginación oculta sin datos. Antes, `app:kernel:publish --tablas --force` reemplazaba las tablas nuevas de un proyecto por una versión anterior.
 - **Requisito de `customTableSimple`:** el proyecto debe definir `PAGINATION.MIN_FILAS_BARRA` (`5`) en `src/dashboard/js/constants.ts`; sin ella, la barra de búsqueda no aparece.
