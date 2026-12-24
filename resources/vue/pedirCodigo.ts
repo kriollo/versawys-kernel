@@ -1,6 +1,6 @@
 import { API_RESPONSE_CODES } from '@/dashboard/js/constants';
 import { $dom } from '@/dashboard/js/composables/dom';
-import { versaAlert, versaFetch } from '@/dashboard/js/functions';
+import { getPanelUrl, versaAlert, versaFetch } from '@/dashboard/js/functions';
 import type { VersaFetchResponse, VersaParamsFetch } from '@/dashboard/types/versaTypes';
 
 /*
@@ -63,7 +63,11 @@ export const pedirCodigo = (formulario: HTMLFormElement, entrar: (data: VersaFet
         verificar.disabled = true;
         const datos = new FormData(formCodigo);
         datos.append('_csrf_token', String(csrf ?? ''));
-        const data = await versaFetch({ url: '/admin/login/codigo', method: 'POST', data: datos } as VersaParamsFetch);
+        const data = await versaFetch({
+            url: `/${getPanelUrl()}/login/codigo`,
+            method: 'POST',
+            data: datos,
+        } as VersaParamsFetch);
         verificar.disabled = false;
         if (API_RESPONSE_CODES.ERROR !== data.success) {
             entrar(data);

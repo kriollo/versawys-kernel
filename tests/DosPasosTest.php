@@ -108,4 +108,12 @@ final class DosPasosTest extends TestCase
             self::assertArrayNotHasKey($destino, KernelPublishCommand::stubs());
         }
     }
+
+    public function testLasPantallasUsanLaDireccionRealDelPanel(): void
+    {
+        foreach (['dosPasos.vue', 'quitarDosPasos.vue', 'pedirCodigo.ts'] as $archivo) {
+            $codigo = (string) file_get_contents(dirname(__DIR__) . '/resources/vue/' . $archivo);
+            self::assertStringNotContainsString('/admin/', $codigo, $archivo);
+        }
+    }
 }
