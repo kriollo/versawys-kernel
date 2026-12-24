@@ -22,7 +22,7 @@ jobs:
                 image: postgres:16-alpine
                 env:
                     POSTGRES_PASSWORD: prueba-local
-                    POSTGRES_DB: panel
+                    POSTGRES_DB: panel_test
                 ports: ['55433:5432']
                 options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
             # Caché y RedisModel con un Redis real (sin él, esas pruebas se saltan)
@@ -79,4 +79,4 @@ jobs:
                   composer config repositories.kernel "{\"type\": \"path\", \"url\": \"$kernel\", \"options\": {\"symlink\": true}}"
                   composer require --no-interaction --no-progress -W "versawys/kernel:*@dev"
                   # El esqueleto solo se prueba en PostgreSQL (TestDatabase)
-                  VERSA_TEST_DB=127.0.0.1:55433:panel:postgres:prueba-local composer test
+                  VERSA_TEST_DB=127.0.0.1:55433:panel_test:postgres:prueba-local composer test
