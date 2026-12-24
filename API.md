@@ -55,6 +55,9 @@ En cada clase, los métodos marcados *interno* solo los llama el kernel y pueden
 - **`CronExpression`** — `isDue`, `nextRun`
 - **`SystemCheck`** — `run`, `passes`, `extensions`
 - **`Installation`** — `isPending`, `requirements`, `lockFile`, `tokenFile`, `PATH`; *interno*: `bootstrap`, `requirementsPage`
+- **`DosPasos`** — `createTable` (la llama la migración del proyecto), `rutas`, `ofrecida`, `activa`, `activar`, `verificar`, `restantes`, `quitar`, `nuevoSecreto`, `codigo`
+- **`DosPasosController`** — `estado`, `iniciar`, `activar`, `desactivar`, `quitarUsuario` (sus rutas las registra `DosPasos::rutas`)
+- **`IngresoDosPasos`** (trait del controlador del login) — `continuarIngreso`, `codigoDosPasos`; exige `abrirSesion`
 - **`Queue`** — `push`, `work`, `failed`, `retry`, `createTable` (la llama la migración del proyecto)
 - **`RateLimitMiddleware`** — `checkApiLimit`, `checkLoginLimit`, `checkUploadLimit`, `checkSensitiveLimit`
 - **`Request`** — `setParam`, `get`, `string`, `integer`, `file`, `getAllParams`, `getRawParams`, `getAllFiles`, `getContentType`, `getMethod`, `getUrl`, `getFiles`, `getIp`, `getClientIp`, `getRawBody`, `getBaseUrl`, `clientIp`, `isTrustedProxy`, `getHeader`, `isApiCall`, `id`; *interno*: `setInput`, `resetRequestState`, `procesaFormData`, `parseProxyRange`, `isSPARequest`, `isSPARequestStatic`, `isApiRequest`

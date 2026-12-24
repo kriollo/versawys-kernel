@@ -57,6 +57,22 @@ class KernelPublishCommand extends BaseCommand
     }
 
     /**
+     * Las pantallas de la verificación en dos pasos (`--dos-pasos`): perfil, administrador e ingreso (DosPasos).
+     *
+     * @return array<string, string> ruta en el proyecto => ruta del original en el kernel
+     */
+    public static function dosPasos(): array
+    {
+        $dir = dirname(__DIR__, 3) . '/resources/vue';
+
+        return [
+            'src/dashboard/js/usuarios/dosPasos.vue' => "{$dir}/dosPasos.vue",
+            'src/dashboard/js/usuarios/quitarDosPasos.vue' => "{$dir}/quitarDosPasos.vue",
+            'src/dashboard/js/login/pedirCodigo.ts' => "{$dir}/pedirCodigo.ts",
+        ];
+    }
+
+    /**
      * @param array<mixed> $params
      */
     #[Override]
@@ -64,7 +80,11 @@ class KernelPublishCommand extends BaseCommand
     {
         $args = [...$params, ...($_SERVER['argv'] ?? [])];
         $force = in_array('--force', $args, true);
-        $files = in_array('--tablas', $args, true) ? self::tablas() : self::stubs();
+        $files = match (true) {
+            in_array('--tablas', $args, true) => self::tablas(),
+            in_array('--dos-pasos', $args, true) => self::dosPasos(),
+            default => self::stubs(),
+        };
         $pending = 0;
 
         foreach ($files as $target => $source) {
@@ -116,11 +136,12 @@ class KernelPublishCommand extends BaseCommand
     public function getHelp(): string
     {
         return (
-            "Uso: php versaCLI app:kernel:publish [--tablas] [--force]\n\n"
+            "Uso: php versaCLI app:kernel:publish [--tablas | --dos-pasos] [--force]\n\n"
             . "Sin opciones crea los archivos que faltan y muestra en qué difieren los demás (- proyecto, + kernel).\n"
             . '--force reemplaza los que difieren. Archivos: '
             . implode(', ', array_keys(self::stubs()))
             . "\n--tablas trabaja con customTable y customTableSimple en lugar de los archivos base.\n"
+            . "--dos-pasos trabaja con las pantallas de la verificación en dos pasos.\n"
         );
     }
 }

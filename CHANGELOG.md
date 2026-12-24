@@ -5,6 +5,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 ## [Sin publicar]
 
 ### Agregado
+- **Verificación en dos pasos, opcional por usuario.** El proyecto la ofrece con `auth.dos_pasos: true` y cada usuario la activa en su perfil con una app de códigos (TOTP, RFC 6238). Trae los códigos de recuperación, el rescate por un administrador y las pantallas (`app:kernel:publish --dos-pasos`). Clases `DosPasos`, `DosPasosController` y trait `IngresoDosPasos`; pasos en UPGRADE.md. Apagar la clave solo impide activarla: a quien ya la tiene se le sigue pidiendo el código.
+- **Dependencia `chillerlan/php-qrcode`** para el QR de la activación.
 - **`customTableSimple` ordena por columna** desde el encabezado: montos (`$1.234`), decimales, fechas `dd-mm-aaaa` y períodos («Noviembre 2026») por su valor; las celdas vacías van al final. Una columna `{ field, title, ordenarPor }` se ordena por otro campo. En el celular (tarjetas) la columna se elige en «Ordenar por».
 
 ### Cambiado

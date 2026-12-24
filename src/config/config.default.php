@@ -59,6 +59,7 @@ return [
         'inactive_account_days' => 30,
         // @mago-expect lint:no-literal-password (son días, no una clave)
         'expiration_days_password' => 90,
+        'dos_pasos' => false, // true: cada usuario puede activar la verificación en dos pasos en su perfil
         'password_policy' => [
             'large' => 8,
             'uppercase' => true,

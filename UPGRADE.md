@@ -14,6 +14,22 @@ El panel base (`app/models`, `app/services`) se copia en cada proyecto y el kern
 
 **Agregar algo a esta lista o cambiar una firma es un cambio de versión mayor.** `php versaCLI app:check:deploy` falla si al proyecto le falta alguno.
 
+## 4.1 → 4.2 (sin cambios incompatibles)
+
+La verificación en dos pasos viene apagada. Para ofrecerla en un proyecto:
+
+1. **Configuración:** `"auth": { "dos_pasos": true }` en `config.json`.
+2. **Migración:** un `up()` con `DosPasos::createTable($this->orm());`. Correrla **antes** de publicar el código: el ingreso lee la tabla.
+3. **Rutas:** un archivo en `app/routes/` con `DosPasos::rutas(DashBoardController::class);`.
+4. **Ingreso** (`DashBoardBase`): `use IngresoDosPasos;`, mover a `abrirSesion(array $user, string $remember): void` lo que va desde `setUserSession` hasta la respuesta JSON, y en su lugar llamar a `$this->continuarIngreso($user, $remember);`. El `needsRehash` queda antes de esa llamada.
+5. **Los demás lugares que abren sesión** (`grep -rn setUserSession app`; por ejemplo, al elegir empresa) también llaman a `continuarIngreso`. Uno que no lo haga deja entrar sin el código.
+6. **Pantallas:** `php versaCLI app:kernel:publish --dos-pasos`, y usarlas en tres lugares:
+   - `login.ts`: `if (data.data?.dos_pasos) { pedirCodigo(formulario, entrar); return; }`
+   - `perfilUser.twig` y `perfilUser.ts`: un contenedor donde montar `dosPasos.vue`
+   - `modalUpdatePass.vue`: `<quitarDosPasos :tokenId="tokenId" />`
+
+El secreto se cifra con `crypt.key` (o `session.key`): si cambia, los usuarios deben activarla de nuevo.
+
 ## 4.1.7 → 4.1.8 (sin cambios incompatibles)
 
 `composer update versawys/kernel`. El closure de `app/errors.php` ahora también recibe los errores fatales (memoria agotada, tiempo máximo) como `ErrorException`; si el proyecto no tiene `app/errors.php`, nada cambia.

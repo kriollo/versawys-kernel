@@ -31,7 +31,8 @@
     "symfony/mailer": "^7.4.24 || ^8.1.12",
     "twig/cssinliner-extra": "^3.26",
     "twig/twig": "^3.31.1",
-    "versaorm/versaorm-php": "^2.2.5"
+    "versaorm/versaorm-php": "^2.2.5",
+    "chillerlan/php-qrcode": "^6.0.1"
   },
   "require-dev": {
     "laravel/pint": "^1.32.3",
