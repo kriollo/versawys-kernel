@@ -28,9 +28,10 @@
     "ext-pdo": "*",
     "composer-runtime-api": "^2.2",
     "firebase/php-jwt": "^7.2.2",
-    "symfony/mailer": "^7.4.24 || ^8.1.12",
+    "symfony/mailer": "^7.4.27 || ^8.2.2",
+    "symfony/mime": "^7.4.27 || ^8.2.2",
     "twig/cssinliner-extra": "^3.26",
-    "twig/twig": "^3.31.1",
+    "twig/twig": "^3.32.1",
     "versaorm/versaorm-php": "^2.2.5",
     "chillerlan/php-qrcode": "^6.0.1"
   },

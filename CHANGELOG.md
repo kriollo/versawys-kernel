@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ## [Sin publicar]
 
+## [4.2.0] - 2026-12-24
+
+### Seguridad
+- **Versiones mínimas sin fallas conocidas:** `symfony/mailer` y `symfony/mime` 7.4.27 / 8.2.2, y `twig/twig` 3.32.1. Las anteriores tienen avisos de seguridad publicados.
+
 ### Agregado
 - **Verificación en dos pasos, opcional por usuario.** El proyecto la ofrece con `auth.dos_pasos: true` y cada usuario la activa en su perfil con una app de códigos (TOTP, RFC 6238). Trae los códigos de recuperación, el rescate por un administrador y las pantallas (`app:kernel:publish --dos-pasos`). Clases `DosPasos`, `DosPasosController` y trait `IngresoDosPasos`; pasos en UPGRADE.md. `auth.dos_pasos_nombre` es la marca que muestra la app de códigos. Apagar la clave solo impide activarla: a quien ya la tiene se le sigue pidiendo el código.
 - **Dependencia `chillerlan/php-qrcode`** para el QR de la activación.
