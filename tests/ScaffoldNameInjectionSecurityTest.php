@@ -117,7 +117,10 @@ final class ScaffoldNameInjectionSecurityTest extends TestCase
     private static function contarArchivos(string $dir): int
     {
         $total = 0;
-        $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
+        $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(
+            $dir,
+            \FilesystemIterator::SKIP_DOTS,
+        ));
         foreach ($iterator as $item) {
             if ($item->isFile()) {
                 $total++;

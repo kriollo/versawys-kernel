@@ -192,8 +192,10 @@ final class RateLimitTest extends TestCase
         $metodo = new \ReflectionMethod($router, 'shouldApplyGlobalRateLimit');
 
         $peticion = static function (string $url): object {
-            return new class ($url) {
-                public function __construct(private readonly string $url) {}
+            return new class($url) {
+                public function __construct(
+                    private readonly string $url,
+                ) {}
 
                 public function getUrl(): string
                 {

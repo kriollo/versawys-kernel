@@ -821,7 +821,7 @@ class Router
         try {
             $usuario = (new Users())->findWithCompany($idUser);
 
-            return is_array($usuario) && ($usuario['role'] ?? '') === 'superadmin';
+            return ($usuario['role'] ?? '') === 'superadmin';
         } catch (Throwable) {
             return false;
         }

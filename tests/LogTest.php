@@ -54,12 +54,25 @@ final class LogTest extends TestCase
         $dir = sys_get_temp_dir() . '/versawys_log_' . bin2hex(random_bytes(4)) . '/';
         Loggin::initialize(['logging' => ['dir' => $dir, 'min_level' => 'DEBUG']]);
         $formateadas = [];
-        Loggin::setCustomHandler(static function (string $level, string $message, ?string $module, array $context, string $formatted) use (&$formateadas): void {
+        Loggin::setCustomHandler(static function (
+            string $level,
+            string $message,
+            ?string $module,
+            array $context,
+            string $formatted,
+        ) use (&$formateadas): void {
             $formateadas[] = $formatted;
         });
 
         $tokenTroncal = '12345678901234567890123456789012';
-        Loggin::request('POST', '/admin/chatbot/api/wh/whatsapp/TOKENEMPRESA32CARACTERESLARGOXXX/' . $tokenTroncal . '?hub_verify_token=secreto123', 403, 0.1);
+        Loggin::request(
+            'POST',
+            '/admin/chatbot/api/wh/whatsapp/TOKENEMPRESA32CARACTERESLARGOXXX/'
+            . $tokenTroncal
+            . '?hub_verify_token=secreto123',
+            403,
+            0.1,
+        );
 
         Loggin::setCustomHandler(static function (): void {});
         Loggin::initialize(['logging' => ['dir' => sys_get_temp_dir() . '/versawys-test-logs/']]);

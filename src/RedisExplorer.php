@@ -71,7 +71,7 @@ class RedisExplorer
         do {
             $batch = $redis->scan($iterador, $patronBuscado, 100);
             if ($batch === false || $batch === []) {
-                if (($batch === false)) {
+                if ($batch === false) {
                     break;
                 }
                 continue;
@@ -95,7 +95,7 @@ class RedisExplorer
                 $claves[] = [
                     'clave' => $clave,
                     'tipo' => $nombre,
-                    'ttl' => (int) ($metadatos[$i * 2 + 1] ?? -2),
+                    'ttl' => (int) ($metadatos[($i * 2) + 1] ?? -2),
                     'memoria_bytes' => null,
                 ];
                 if (count($claves) >= $limite) {
@@ -110,7 +110,7 @@ class RedisExplorer
             'claves' => $claves,
             'cursor' => (int) ($iterador ?? 0),
             'patron' => $patronBuscado,
-            'total_db' => (int) $redis->dbsize(),
+            'total_db' => (int) $redis->dbSize(),
         ];
     }
 
@@ -142,11 +142,10 @@ class RedisExplorer
             'string' => self::valorString($redis, $clave),
             'hash' => ['valor' => self::valorHash($redis, $clave, $limite)],
             'list' => ['valor' => [
-                'elementos' => array_map(
-                    static fn(string $v): mixed => self::decodificar($v),
-                    $redis->lrange($clave, 0, $limite - 1) ?: [],
-                ),
-                'total' => (int) $redis->llen($clave),
+                'elementos' => array_map(static fn(string $v): mixed => self::decodificar(
+                    $v,
+                ), self::lista($redis->lrange($clave, 0, $limite - 1))),
+                'total' => (int) $redis->lLen($clave),
             ]],
             'set' => ['valor' => self::valorSet($redis, $clave, $limite)],
             'zset' => ['valor' => self::valorZSet($redis, $clave, $limite)],
@@ -173,7 +172,7 @@ class RedisExplorer
         $redis = self::cliente();
         $info = [];
         try {
-            $info = $redis->info() ?: [];
+            $info = self::lista($redis->info());
         } catch (RedisException) {
             // info() puede no estar disponible en algunos despliegues
         }
@@ -189,16 +188,26 @@ class RedisExplorer
         };
 
         return [
-            'claves_total' => (int) $redis->dbsize(),
+            'claves_total' => (int) $redis->dbSize(),
             'memoria_usada' => $buscar('used_memory_human'),
             'version' => $buscar('redis_version'),
         ];
     }
 
+    /**
+     * PhpRedis responde false cuando la clave no existe o falla.
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function lista(mixed $respuesta): array
+    {
+        return is_array($respuesta) ? $respuesta : [];
+    }
+
     /** @return array{valor: mixed, es_json: bool, truncado?: bool} */
     private static function valorString(Redis $redis, string $clave): array
     {
-        $crudo = (string) ($redis->get($clave) ?: '');
+        $crudo = (string) $redis->get($clave); // false (la clave venció) queda en ''
 
         $decodificado = json_decode($crudo, true);
         if (json_last_error() === JSON_ERROR_NONE) {
@@ -234,7 +243,7 @@ class RedisExplorer
             }
         } while ($iterador > 0);
 
-        return ['campos' => $campos, 'total' => (int) $redis->hlen($clave)];
+        return ['campos' => $campos, 'total' => (int) $redis->hLen($clave)];
     }
 
     /** @return array{elementos: array<int, string>, total: int} */
@@ -262,18 +271,18 @@ class RedisExplorer
     private static function valorZSet(Redis $redis, string $clave, int $limite): array
     {
         $elementos = [];
-        foreach ($redis->zrange($clave, 0, $limite - 1, true) ?: [] as $miembro => $puntaje) {
+        foreach (self::lista($redis->zRange($clave, 0, $limite - 1, true)) as $miembro => $puntaje) {
             $elementos[] = ['miembro' => (string) $miembro, 'puntaje' => (float) $puntaje];
         }
 
-        return ['elementos' => $elementos, 'total' => (int) $redis->zcard($clave)];
+        return ['elementos' => $elementos, 'total' => (int) $redis->zCard($clave)];
     }
 
     /** @return array{entradas: array<int, array{id: string, campos: array<string, string>}>, total: int} */
     private static function valorStream(Redis $redis, string $clave, int $limite): array
     {
         $entradas = [];
-        foreach ($redis->xrange($clave, '-', '+', $limite) ?: [] as $id => $campos) {
+        foreach (self::lista($redis->xrange($clave, '-', '+', $limite)) as $id => $campos) {
             $entradas[] = ['id' => (string) $id, 'campos' => $campos];
         }
 
@@ -290,28 +299,25 @@ class RedisExplorer
 
     private static function memoriaDe(Redis $redis, string $clave): ?int
     {
-        if (!method_exists($redis, 'memoryUsage')) {
-            return null;
-        }
         try {
-            $memoria = $redis->memoryUsage($clave);
+            $memoria = $redis->rawcommand('MEMORY', 'USAGE', $clave);
 
-            return $memoria === false ? null : (int) $memoria;
+            return is_int($memoria) ? $memoria : null;
         } catch (RedisException) {
             return null;
         }
     }
 
-    /** @param array<int, array{clave: string, memoria_bytes: int|null}> $claves */
+    /** @param array<int, array{clave: string, tipo: string, ttl: int, memoria_bytes: int|null}> $claves */
     private static function completarMemoria(Redis $redis, array &$claves): void
     {
-        if ($claves === [] || !method_exists($redis, 'memoryUsage')) {
+        if ($claves === []) {
             return;
         }
         try {
             $pipe = $redis->pipeline();
             foreach ($claves as $item) {
-                $pipe->memoryUsage($item['clave']);
+                $pipe->rawcommand('MEMORY', 'USAGE', $item['clave']);
             }
             $memorias = $pipe->exec();
             foreach ($claves as $i => $item) {

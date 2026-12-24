@@ -641,14 +641,15 @@ class Loggin
     {
         $base = parse_url($uri);
         $ruta = (string) ($base['path'] ?? $uri);
-        $ruta = preg_replace_callback(
-            '#[A-Za-z0-9_\-]{32,}#',
-            static fn (array $coincidencias): string => self::mascararIdentificador($coincidencias[0]),
-            $ruta,
-        ) ?? $ruta;
+        $ruta =
+            preg_replace_callback(
+                '#[A-Za-z0-9_\-]{32,}#',
+                static fn(array $coincidencias): string => self::mascararIdentificador($coincidencias[0]),
+                $ruta,
+            ) ?? $ruta;
 
         $query = '';
-        if (!empty($base['query'])) {
+        if (($base['query'] ?? '') !== '') {
             parse_str((string) $base['query'], $parametros);
             $query = '?' . http_build_query(self::redact($parametros));
         }

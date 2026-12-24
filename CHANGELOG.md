@@ -4,6 +4,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ## [Sin publicar]
 
+### Corregido
+- **Explorador de Redis:** un valor `0` se mostraba vacío y la memoria de cada clave nunca aparecía (llamaba a un método que PhpRedis no tiene). Suite `RedisExplorerTest`, que corre con `VERSA_TEST_REDIS=host:puerto` (Redis desechable).
+
 ## [4.2.1] - 2026-12-24
 
 ### Corregido
