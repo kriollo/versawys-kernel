@@ -78,6 +78,5 @@ jobs:
                   kernel=$(cd "$GITHUB_WORKSPACE/versawys-kernel" && pwd)
                   composer config repositories.kernel "{\"type\": \"path\", \"url\": \"$kernel\", \"options\": {\"symlink\": true}}"
                   composer require --no-interaction --no-progress -W "versawys/kernel:*@dev"
-                  composer test
-                  # La misma suite con la base de prueba en PostgreSQL (TestDatabase)
+                  # El esqueleto solo se prueba en PostgreSQL (TestDatabase)
                   VERSA_TEST_DB=127.0.0.1:55433:panel:postgres:prueba-local composer test
