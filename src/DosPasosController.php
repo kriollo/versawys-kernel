@@ -21,7 +21,8 @@ final class DosPasosController extends versaController
         return [
             'success' => 1,
             'data' => [
-                'disponible' => DosPasos::ofrecida(), 'activa' => DosPasos::activa($this->id_user),
+                'disponible' => DosPasos::ofrecida(),
+                'activa' => DosPasos::activa($this->id_user),
                 'restantes' => DosPasos::restantes($this->id_user),
             ],
         ];
@@ -54,7 +55,11 @@ final class DosPasosController extends versaController
 
         $secreto = DosPasos::nuevoSecreto();
         $session->set('dos_pasos_nuevo', ['secreto' => $secreto, 'vence' => time() + (60 * self::VENCE_QR)]);
-        $marca = Functions::text($config['build']['name'] ?? 'versaWYS');
+        // Las apps muestran este nombre, y algunas (Authy) buscan con él el logo: debe ser la marca tal como es pública
+        $marca = trim(Functions::text($config['auth']['dos_pasos_nombre'] ?? ''));
+        if ($marca === '') {
+            $marca = Functions::text($config['build']['name'] ?? 'versaWYS');
+        }
         $uri =
             'otpauth://totp/'
             . rawurlencode($marca . ':' . Functions::text($this->user['email'] ?? ''))
@@ -62,7 +67,10 @@ final class DosPasosController extends versaController
             . http_build_query(['secret' => $secreto, 'issuer' => $marca], '', '&', PHP_QUERY_RFC3986);
         $qr = new QRCode(['outputInterface' => QRMarkupSVG::class, 'outputBase64' => true]);
 
-        return ['success' => 1, 'data' => ['qr' => Functions::text($qr->render($uri)), 'secreto' => $secreto]];
+        return [
+            'success' => 1,
+            'data' => ['qr' => Functions::text($qr->render($uri)), 'secreto' => $secreto, 'nombre' => $marca],
+        ];
     }
 
     /**

@@ -19,6 +19,7 @@
     const codigo = ref('');
     const qr = ref('');
     const secreto = ref('');
+    const nombre = ref('');
     const codigos = ref<string[]>([]);
     const ocupado = ref(false);
 
@@ -48,6 +49,7 @@
         if (datos) {
             qr.value = String(datos.qr);
             secreto.value = String(datos.secreto);
+            nombre.value = String(datos.nombre);
             ir('qr');
         }
     };
@@ -136,6 +138,10 @@
             <p class="text-sm text-gray-600 dark:text-gray-400">
                 ¿Estás en el mismo teléfono? Escribe esta clave en la app:
                 <code class="block mt-1 break-all select-all text-gray-900 dark:text-white">{{ secreto }}</code>
+            </p>
+            <p class="text-sm text-gray-600 dark:text-gray-400">
+                La cuenta aparecerá como «{{ nombre }}». El logo lo elige cada app: si no es el nuestro, puedes
+                cambiarlo ahí.
             </p>
             <div>
                 <label for="dosPasosCodigo" :class="LABEL">2. Escribe el código de 6 dígitos que muestra</label>

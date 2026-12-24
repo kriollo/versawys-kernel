@@ -18,7 +18,7 @@ El panel base (`app/models`, `app/services`) se copia en cada proyecto y el kern
 
 La verificación en dos pasos viene apagada. Para ofrecerla en un proyecto:
 
-1. **Configuración:** `"auth": { "dos_pasos": true }` en `config.json`.
+1. **Configuración:** `"auth": { "dos_pasos": true, "dos_pasos_nombre": "Mi Marca" }` en `config.json`. El nombre es el que muestra la app de códigos y con el que Authy busca el logo: escribirlo igual que la marca pública (vacío, usa `build.name`).
 2. **Migración:** un `up()` con `DosPasos::createTable($this->orm());`. Correrla **antes** de publicar el código: el ingreso lee la tabla.
 3. **Rutas:** un archivo en `app/routes/` con `DosPasos::rutas(DashBoardController::class);`.
 4. **Ingreso** (`DashBoardBase`): `use IngresoDosPasos;`, mover a `abrirSesion(array $user, string $remember): void` lo que va desde `setUserSession` hasta la respuesta JSON, y en su lugar llamar a `$this->continuarIngreso($user, $remember);`. El `needsRehash` queda antes de esa llamada.

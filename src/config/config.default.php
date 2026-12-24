@@ -60,6 +60,7 @@ return [
         // @mago-expect lint:no-literal-password (son días, no una clave)
         'expiration_days_password' => 90,
         'dos_pasos' => false, // true: cada usuario puede activar la verificación en dos pasos en su perfil
+        'dos_pasos_nombre' => '', // la marca que muestra la app de códigos; vacío, build.name
         'password_policy' => [
             'large' => 8,
             'uppercase' => true,

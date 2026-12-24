@@ -20,14 +20,15 @@ trait IngresoDosPasos // @phpstan-ignore trait.unused (lo usa el controlador del
     /** Con la clave ya comprobada: abre la sesión, o pide el código a quien activó la verificación. */
     protected function continuarIngreso(array $user, string $remember): void
     {
+        /** @var Session $session */
+        global $session;
         if (!DosPasos::activa((int) Functions::text($user['id']))) {
+            $session->delete('dos_pasos'); // el ingreso a medias de otra cuenta en este navegador
             $this->abrirSesion($user, $remember);
 
             return;
         }
 
-        /** @var Session $session */
-        global $session;
         $session->set('dos_pasos', [
             'id' => $user['id'],
             'remember' => $remember,
