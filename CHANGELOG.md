@@ -4,6 +4,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ## [Sin publicar]
 
+## [4.2.1] - 2026-12-24
+
 ### Corregido
 - **El código del ingreso va a la dirección real del panel** (`pedirCodigo.ts`). Usaba `/admin` fijo: con `admin.custom_url` y `/admin` oculto, quien activaba la verificación no podía entrar. Un proyecto que ya lo publicó repite `app:kernel:publish --dos-pasos --force`.
 
